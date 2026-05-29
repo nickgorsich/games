@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>⚡ Speed Wordle</title>
+<style>
+:root{
+  --bg:#0f0f0f;--surface:#1a1a1a;--surface2:#242424;--border:#2e2e2e;
+  --text:#f0f0f0;--muted:#666;
+  --green:#30d158;--orange:#ff9f0a;--gray:#3a3a3c;
+  --accent:#ff6b35;--radius:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+
+/* ── Top bar ── */
+.topbar{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem}
+.back{color:var(--muted);text-decoration:none;font-size:.82rem;border:1px solid var(--border);padding:.3rem .7rem;border-radius:6px}
+.back:hover{color:var(--text);border-color:#555}
+.top-right{display:flex;align-items:center;gap:.5rem}
+.icon-btn{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.3rem .7rem;border-radius:6px;cursor:pointer;font-size:.82rem;min-height:40px}
+.icon-btn:hover{background:var(--surface2)}
+@media(max-width:440px){#zoomOut,#zoomLabel,#zoomIn{display:none}.top-right{gap:.3rem}}
+#authArea{font-size:.78rem;color:var(--muted)}
+
+/* ── Title ── */
+.title-row{text-align:center;padding:.25rem 0 .5rem}
+h1{font-size:1.6rem;font-weight:900;letter-spacing:-.03em;background:linear-gradient(135deg,#ff9f0a,#ff6b35);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.subtitle{font-size:.75rem;color:var(--muted);margin-top:.15rem}
+
+/* ── Timer ── */
+.timer-row{display:flex;align-items:center;justify-content:center;gap:1rem;padding:.3rem 0 .6rem}
+.timer{font-family:monospace;font-size:1.3rem;font-weight:700;color:var(--text);min-width:60px;text-align:center}
+.attempts-display{font-size:.8rem;color:var(--muted)}
+
+/* ── Grid ── */
+.grid{display:grid;grid-template-rows:repeat(6,1fr);gap:5px;padding:.5rem 0;width:min(340px, 90vw)}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tile{
+  aspect-ratio:1;border:2px solid var(--border);border-radius:var(--radius);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;font-weight:800;text-transform:uppercase;
+  transition:border-color .1s,color .08s;position:relative;
+}
+/* ── Zoom wrapper ── */
+#zoomWrap{display:flex;flex-direction:column;align-items:center;transform-origin:top center;transition:transform .15s}
+.tile.active{border-color:#565656}
+.tile.filled{border-color:#565656;animation:pop .1s ease}
+@keyframes pop{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.tile[data-state="correct"]{color:var(--green);border-color:var(--green)}
+.tile[data-state="present"]{color:var(--orange);border-color:var(--orange)}
+.tile[data-state="absent"]{color:var(--text);border-color:#444}
+.row.shake{animation:shake .5s ease}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  10%,50%,90%{transform:translateX(-6px)}
+  30%,70%{transform:translateX(6px)}
+}
+
+/* ── Keyboard ── */
+.keyboard{width:min(500px,98vw);padding:.5rem .5rem 1rem;display:flex;flex-direction:column;gap:6px}
+.kb-row{display:flex;justify-content:center;gap:5px}
+.key{
+  height:56px;min-width:34px;padding:0 4px;border-radius:6px;border:none;
+  background:var(--surface2);color:var(--text);font-size:.85rem;font-weight:700;
+  cursor:pointer;transition:background .15s,color .15s;flex:1;max-width:42px;
+  display:flex;align-items:center;justify-content:center;
+}
+.key.wide{max-width:66px;font-size:.72rem}
+.key:hover{background:#333}
+.key[data-state="correct"]{background:var(--green);color:#fff}
+.key[data-state="present"]{background:var(--orange);color:#fff}
+.key[data-state="absent"]{background:#505050;color:#aaa}
+@media(max-width:400px){.key{height:48px;font-size:.75rem;min-width:28px}}
+
+/* ── Toast ── */
+.toast{
+  position:fixed;top:5rem;left:50%;transform:translateX(-50%) translateY(-1rem);
+  background:#f0f0f0;color:#111;padding:.5rem 1.2rem;border-radius:8px;
+  font-size:.85rem;font-weight:700;z-index:100;
+  opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── Overlays ── */
+.ov{
+  position:fixed;inset:0;background:rgba(0,0,0,.85);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:200;opacity:0;pointer-events:none;transition:opacity .4s;padding:1rem;text-align:center;
+}
+.ov.open{opacity:1;pointer-events:all}
+.ov-icon{font-size:3rem;margin-bottom:.5rem}
+.ov h2{font-size:1.6rem;font-weight:900;margin-bottom:.3rem}
+.ov .ov-time{font-size:1.4rem;font-family:monospace;color:#fff;margin:.3rem 0 .2rem}
+.ov .ov-sub{color:var(--muted);font-size:.85rem;margin-bottom:1rem}
+.ov-btns{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center}
+.ov-btn{padding:.55rem 1.2rem;border-radius:8px;font-size:.88rem;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.ov-btn:hover{background:var(--surface2)}
+.ov-btn.accent{background:linear-gradient(135deg,#ff9f0a,#ff6b35);border:none;color:#fff}
+.ov-note{margin-top:.75rem;font-size:.75rem;color:var(--muted)}
+
+/* ── Leaderboard modal ── */
+.lb-wrap{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+.lb-wrap.open{opacity:1;pointer-events:all}
+.lb-modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.5rem;width:90%;max-width:420px;max-height:80vh;overflow-y:auto;position:relative}
+.lb-modal h2{font-size:1.05rem;font-weight:700;margin-bottom:1rem}
+.lb-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer}
+.lb-entry{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.82rem}
+.lb-rank{width:24px;color:var(--muted);font-weight:700;font-family:monospace}
+.lb-name{flex:1;color:var(--text)}
+.lb-time{color:var(--orange);font-weight:700;font-family:monospace}
+.lb-att{color:var(--muted);font-size:.72rem}
+.lb-empty{color:var(--muted);text-align:center;padding:2rem;font-size:.85rem}
+.lb-self{background:rgba(255,159,10,.08);border-radius:4px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <a href="../index.html" class="back">← ChudLand</a>
+  <div class="top-right">
+    <button class="icon-btn" id="zoomOut" title="Zoom out" style="min-width:28px;font-size:1rem;padding:0 .5rem">−</button>
+    <span id="zoomLabel" style="font-size:.72rem;color:var(--muted);min-width:34px;text-align:center">100%</span>
+    <button class="icon-btn" id="zoomIn" title="Zoom in" style="min-width:28px;font-size:1rem;padding:0 .5rem">+</button>
+    <button class="icon-btn" id="lbBtn">🏆 Leaderboard</button>
+    <button class="icon-btn" id="newGameBtn">New Game</button>
+    <div id="authArea"></div>
+  </div>
+</div>
+
+<div class="title-row">
+  <h1>⚡ SPEED WORDLE</h1>
+  <div class="subtitle">Guess the 5-letter word in 6 tries. Fastest wins.</div>
+</div>
+
+<div class="timer-row">
+  <div class="timer" id="timer">0:00</div>
+  <div class="attempts-display" id="attDisplay">Attempt 1 of 6</div>
+</div>
+
+<div id="zoomWrap">
+  <div class="grid" id="grid"></div>
+  <div class="keyboard" id="keyboard">
+    <div class="kb-row" id="row1"></div>
+    <div class="kb-row" id="row2"></div>
+    <div class="kb-row" id="row3"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Win overlay -->
+<div class="ov" id="winOv">
+  <div class="ov-icon">🏆</div>
+  <h2 style="color:var(--orange)">Solved!</h2>
+  <div class="ov-time" id="winTime"></div>
+  <div class="ov-sub" id="winSub"></div>
+  <div class="ov-btns">
+    <button class="ov-btn accent" id="winSubmit">Submit Score</button>
+    <button class="ov-btn" id="winLb">Leaderboard</button>
+    <button class="ov-btn" id="winNew">New Game</button>
+  </div>
+  <div class="ov-note" id="winNote"></div>
+</div>
+
+<!-- Lose overlay -->
+<div class="ov" id="loseOv">
+  <div class="ov-icon">💀</div>
+  <h2 style="color:#ff3b30">Game Over</h2>
+  <div class="ov-sub">The word was <strong id="loseAnswer" style="color:var(--green)"></strong></div>
+  <div class="ov-btns" style="margin-top:1rem">
+    <button class="ov-btn accent" id="loseNew">Try Again</button>
+    <button class="ov-btn" id="loseLb">Leaderboard</button>
+  </div>
+</div>
+
+<!-- Leaderboard modal -->
+<div class="lb-wrap" id="lbWrap">
+  <div class="lb-modal">
+    <button class="lb-close" id="lbClose">✕</button>
+    <h2>🏆 Speed Wordle — Leaderboard</h2>
+    <div id="lbList"><div class="lb-empty">Loading…</div></div>
+  </div>
+</div>
+
+<script type="module">
+import GS from '../firebase-scores.js';
+
+// ── Word list ──────────────────────────────────────────────────────
+let WORDS = [];
+let answer = '';
+let wordSet = new Set();
+
+async function loadWords() {
+  const res = await fetch('../words.json');
+  WORDS = await res.json();
+  wordSet = new Set(WORDS);
+  newGame();
+}
+
+// ── Game state ─────────────────────────────────────────────────────
+let currentRow = 0;
+let currentCol = 0;
+let currentGuess = [];
+let gameOver = false;
+let timerInterval = null;
+let startTime = null;
+let elapsedSecs = 0;
+let tiles = []; // [row][col]
+
+// ── Build grid ─────────────────────────────────────────────────────
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  tiles = [];
+  for (let r = 0; r < 6; r++) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.id = `row-${r}`;
+    const rowTiles = [];
+    for (let c = 0; c < 5; c++) {
+      const t = document.createElement('div');
+      t.className = 'tile';
+      t.id = `t-${r}-${c}`;
+      row.appendChild(t);
+      rowTiles.push(t);
+    }
+    grid.appendChild(row);
+    tiles.push(rowTiles);
+  }
+}
+
+// ── Build keyboard ─────────────────────────────────────────────────
+const KB_ROWS = [
+  ['Q','W','E','R','T','Y','U','I','O','P'],
+  ['A','S','D','F','G','H','J','K','L'],
+  ['↵','Z','X','C','V','B','N','M','⌫']
+];
+const keyEls = {};
+
+function buildKeyboard() {
+  KB_ROWS.forEach((letters, ri) => {
+    const rowEl = document.getElementById(`row${ri+1}`);
+    rowEl.innerHTML = '';
+    letters.forEach(letter => {
+      const btn = document.createElement('button');
+      btn.className = 'key' + (letter === '↵' || letter === '⌫' ? ' wide' : '');
+      btn.textContent = letter;
+      btn.dataset.key = letter;
+      btn.addEventListener('click', () => handleKey(letter));
+      rowEl.appendChild(btn);
+      keyEls[letter] = btn;
+    });
+  });
+}
+
+// ── Timer ──────────────────────────────────────────────────────────
+function startTimer() {
+  if (timerInterval) return;
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    elapsedSecs = Math.floor((Date.now() - startTime) / 1000);
+    updateTimerDisplay();
+  }, 500);
+}
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  elapsedSecs = Math.floor((Date.now() - startTime) / 1000);
+}
+function updateTimerDisplay() {
+  const m = Math.floor(elapsedSecs / 60);
+  const s = elapsedSecs % 60;
+  document.getElementById('timer').textContent = `${m}:${String(s).padStart(2,'0')}`;
+}
+function formatTime(secs) {
+  const m = Math.floor(secs/60), s = secs%60;
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+// ── Input handling ─────────────────────────────────────────────────
+function handleKey(key) {
+  if (gameOver) return;
+  if (!startTime && key !== '↵' && key !== '⌫') startTimer();
+
+  if (key === '⌫' || key === 'Backspace') {
+    deleteLetter();
+  } else if (key === '↵' || key === 'Enter') {
+    submitGuess();
+  } else if (/^[A-Za-z]$/.test(key)) {
+    addLetter(key.toUpperCase());
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  handleKey(e.key);
+});
+
+function addLetter(letter) {
+  if (currentCol >= 5) return;
+  if (!startTime) startTimer();
+  const tile = tiles[currentRow][currentCol];
+  tile.textContent = letter;
+  tile.classList.add('filled', 'active');
+  currentGuess.push(letter);
+  currentCol++;
+  if (currentCol < 5) {
+    tiles[currentRow][currentCol].classList.add('active');
+  }
+}
+
+function deleteLetter() {
+  if (currentCol === 0) return;
+  currentCol--;
+  const tile = tiles[currentRow][currentCol];
+  tile.textContent = '';
+  tile.classList.remove('filled', 'active');
+  currentGuess.pop();
+  if (currentCol > 0) {
+    tiles[currentRow][currentCol-1].classList.add('active');
+  } else {
+    tiles[currentRow][0].classList.remove('active');
+  }
+}
+
+// ── Submit ─────────────────────────────────────────────────────────
+function submitGuess() {
+  if (currentCol < 5) { showToast('Not enough letters'); return; }
+  const guess = currentGuess.join('');
+  if (!wordSet.has(guess.toLowerCase())) {
+    showToast('Not in word list');
+    const rowEl = document.getElementById(`row-${currentRow}`);
+    rowEl.classList.add('shake');
+    rowEl.addEventListener('animationend', () => rowEl.classList.remove('shake'), {once:true});
+    return;
+  }
+
+  const result = evaluate(guess, answer);
+  revealRow(currentRow, result);
+  updateKeyboard(guess, result);
+
+  document.getElementById('attDisplay').textContent = `Attempt ${currentRow+2} of 6`;
+
+  if (result.every(s => s === 'correct')) {
+    stopTimer();
+    gameOver = true;
+    showWin();
+  } else {
+    currentRow++;
+    currentCol = 0;
+    currentGuess = [];
+    if (currentRow >= 6) {
+      stopTimer();
+      gameOver = true;
+      showLose();
+    } else {
+      tiles[currentRow][0].classList.add('active');
+    }
+  }
+}
+
+// ── Evaluate (handles duplicates correctly) ────────────────────────
+function evaluate(guess, ans) {
+  const result = new Array(5).fill('absent');
+  const ansCount = {};
+  for (const ch of ans) ansCount[ch] = (ansCount[ch] || 0) + 1;
+
+  // First pass: greens
+  for (let i = 0; i < 5; i++) {
+    if (guess[i] === ans[i]) {
+      result[i] = 'correct';
+      ansCount[ans[i]]--;
+    }
+  }
+  // Second pass: oranges
+  for (let i = 0; i < 5; i++) {
+    if (result[i] === 'correct') continue;
+    if (ansCount[guess[i]] > 0) {
+      result[i] = 'present';
+      ansCount[guess[i]]--;
+    }
+  }
+  return result;
+}
+
+// ── Reveal (instant) ───────────────────────────────────────────────
+function revealRow(row, result) {
+  result.forEach((state, col) => {
+    const tile = tiles[row][col];
+    tile.dataset.state = state;
+    tile.classList.remove('active', 'filled');
+  });
+}
+
+// ── Keyboard coloring ──────────────────────────────────────────────
+const keyStates = {};
+function updateKeyboard(guess, result) {
+  const priority = {correct:3, present:2, absent:1};
+  for (let i = 0; i < 5; i++) {
+    const letter = guess[i];
+    const state = result[i];
+    if (!keyStates[letter] || priority[state] > priority[keyStates[letter]]) {
+      keyStates[letter] = state;
+      if (keyEls[letter]) keyEls[letter].dataset.state = state;
+    }
+  }
+}
+
+// ── Win/Lose ───────────────────────────────────────────────────────
+function showWin() {
+  const t = formatTime(elapsedSecs);
+  const att = currentRow + 1;
+  document.getElementById('winTime').textContent = t;
+  document.getElementById('winSub').textContent = `${att} ${att === 1 ? 'attempt' : 'attempts'}`;
+  if (!GS.user) {
+    document.getElementById('winSubmit').style.display = 'none';
+    document.getElementById('winNote').textContent = 'Sign in to submit your time to the leaderboard';
+  } else {
+    document.getElementById('winNote').textContent = `Playing as ${GS.user.displayName}`;
+  }
+  document.getElementById('winOv').classList.add('open');
+  GS.saveScore('speed-wordle', elapsedSecs, true);
+}
+
+function showLose() {
+  document.getElementById('loseAnswer').textContent = answer;
+  document.getElementById('loseOv').classList.add('open');
+}
+
+document.getElementById('winSubmit').addEventListener('click', async () => {
+  if (!GS.user) { GS.signIn(); return; }
+  await GS.upsertLeaderboard('speed-wordle', elapsedSecs, true);
+  document.getElementById('winSubmit').textContent = '✅ Submitted!';
+  document.getElementById('winSubmit').disabled = true;
+});
+document.getElementById('winNew').addEventListener('click', () => {
+  document.getElementById('winOv').classList.remove('open');
+  newGame();
+});
+document.getElementById('winLb').addEventListener('click', () => {
+  document.getElementById('winOv').classList.remove('open');
+  openLb();
+});
+document.getElementById('loseNew').addEventListener('click', () => {
+  document.getElementById('loseOv').classList.remove('open');
+  newGame();
+});
+document.getElementById('loseLb').addEventListener('click', () => {
+  document.getElementById('loseOv').classList.remove('open');
+  openLb();
+});
+document.getElementById('newGameBtn').addEventListener('click', () => {
+  if (!gameOver && startTime) {
+    if (!confirm('Abandon current game and start a new one?')) return;
+  }
+  newGame();
+});
+
+// ── Leaderboard ────────────────────────────────────────────────────
+async function openLb() {
+  document.getElementById('lbWrap').classList.add('open');
+  const list = document.getElementById('lbList');
+  list.innerHTML = '<div class="lb-empty">Loading…</div>';
+  try {
+    const [entries, myEntry] = await Promise.all([
+      GS.getLeaderboard('speed-wordle', 10, true),
+      GS.getUserLeaderboardEntry('speed-wordle')
+    ]);
+    if (!entries.length) { list.innerHTML = '<div class="lb-empty">No entries yet — be the first!</div>'; return; }
+    const medals = ['🥇','🥈','🥉'];
+    const isInTop = myEntry && entries.some(e => e.id === myEntry.id);
+    let html = entries.map((e,i) => {
+      const isSelf = myEntry && e.id === myEntry.id;
+      return `<div class="lb-entry${isSelf ? ' lb-self' : ''}">
+        <span class="lb-rank">${medals[i] || '#'+(i+1)}</span>
+        <span class="lb-name">${e.displayName || 'Anonymous'}</span>
+        <span class="lb-time">${formatTime(e.score)}</span>
+        <span class="lb-att">${e.date || ''}</span>
+      </div>`;
+    }).join('');
+    if (myEntry && !isInTop) {
+      html += `<div class="lb-entry lb-self">
+        <span class="lb-rank">—</span>
+        <span class="lb-name">${myEntry.displayName || 'Anonymous'} (you)</span>
+        <span class="lb-time">${formatTime(myEntry.score)}</span>
+        <span class="lb-att">${myEntry.date || ''}</span>
+      </div>`;
+    }
+    list.innerHTML = html;
+  } catch { list.innerHTML = '<div class="lb-empty">Couldn\'t load leaderboard</div>'; }
+}
+document.getElementById('lbBtn').addEventListener('click', openLb);
+document.getElementById('lbClose').addEventListener('click', () => document.getElementById('lbWrap').classList.remove('open'));
+document.getElementById('lbWrap').addEventListener('click', e => { if(e.target===e.currentTarget) e.currentTarget.classList.remove('open'); });
+
+// ── Toast ──────────────────────────────────────────────────────────
+let toastTimeout;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ── New game ───────────────────────────────────────────────────────
+function newGame() {
+  currentRow = 0; currentCol = 0; currentGuess = []; gameOver = false;
+  clearInterval(timerInterval); timerInterval = null; startTime = null; elapsedSecs = 0;
+  document.getElementById('timer').textContent = '0:00';
+  document.getElementById('attDisplay').textContent = 'Attempt 1 of 6';
+  document.getElementById('winOv').classList.remove('open');
+  document.getElementById('loseOv').classList.remove('open');
+  document.getElementById('winSubmit').disabled = false;
+  document.getElementById('winSubmit').textContent = 'Submit Score';
+  Object.keys(keyStates).forEach(k => delete keyStates[k]);
+  buildGrid();
+  buildKeyboard();
+  tiles[0][0].classList.add('active');
+  answer = WORDS[Math.floor(Math.random() * WORDS.length)].toUpperCase();
+}
+
+// ── Auth ───────────────────────────────────────────────────────────
+const SW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>`;
+GS.onAuth(user => {
+  const area = document.getElementById('authArea');
+  if (user) {
+    area.innerHTML = `<button class="icon-btn" id="soBtn" title="Signed in as ${user.displayName||'User'} · Click to sign out" aria-label="Sign out" style="color:var(--accent);min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:.3rem">${SW_SVG}</button>`;
+    document.getElementById('soBtn').addEventListener('click', ()=>GS.signOutUser());
+    document.getElementById('winSubmit').style.display = '';
+  } else {
+    area.innerHTML = `<button class="icon-btn" id="signInBtn" title="Sign in" aria-label="Sign in" style="color:#666;min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:.3rem">${SW_SVG}</button>`;
+    document.getElementById('signInBtn').addEventListener('click', ()=>GS.signIn());
+  }
+});
+
+// ── Zoom ───────────────────────────────────────────────────────────
+let zoom = 100;
+let zoomNaturalH = 0;
+const zoomWrap = document.getElementById('zoomWrap');
+
+function applyZoom() {
+  const s = zoom / 100;
+  if (!zoomNaturalH) zoomNaturalH = zoomWrap.offsetHeight;
+  zoomWrap.style.transform = `scale(${s})`;
+  zoomWrap.style.marginBottom = ((s - 1) * zoomNaturalH) + 'px';
+  document.getElementById('zoomLabel').textContent = zoom + '%';
+}
+document.getElementById('zoomIn').addEventListener('click', () => { zoom = Math.min(zoom + 10, 150); applyZoom(); });
+document.getElementById('zoomOut').addEventListener('click', () => { zoom = Math.max(zoom - 10, 60); applyZoom(); });
+
+// ── Boot ───────────────────────────────────────────────────────────
+buildGrid();
+buildKeyboard();
+loadWords();
+</script>
+</body>
+</html>

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Breakout</title>
+<style>
+  :root{--bg:#0f0f0f;--surface:#1a1a1a;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#ff6b35}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;overflow:hidden}
+  .topbar{width:100%;display:flex;align-items:center;padding:.8rem 1rem;border-bottom:1px solid var(--border);background:var(--surface);gap:1rem;flex-shrink:0}
+  .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--text)}
+  h1{font-size:1rem;font-weight:700;flex:1}
+  .hud{display:flex;gap:1.5rem;font-size:.85rem;color:var(--muted);margin:.6rem}
+  .hud span{color:var(--text);font-weight:700}
+  canvas{border:1px solid var(--border);border-radius:6px;touch-action:none;cursor:none}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem}
+  .overlay h2{font-size:1.8rem}
+  .overlay p{color:var(--muted);font-size:.9rem}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:.6rem 1.5rem;font-size:.9rem;font-weight:700;cursor:pointer}
+  .btn:hover{filter:brightness(1.1)}
+  .lb-wrap{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+  .lb-wrap.open{opacity:1;pointer-events:all}
+  .lb-modal{background:#111;border:1px solid #2e2e2e;border-radius:8px;padding:1.5rem;width:90%;max-width:440px;max-height:80vh;overflow-y:auto;position:relative}
+  .lb-modal h2{font-size:1.05rem;font-weight:700;margin-bottom:1rem}
+  .lb-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:#666;font-size:1.1rem;cursor:pointer}
+  .lb-entry{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid #1e1e1e;font-size:.82rem}
+  .lb-rank{width:22px;color:#555;font-weight:700;font-family:monospace}
+  .lb-name{flex:1;color:#d0d0d0}
+  .lb-score{color:var(--accent);font-weight:700;font-family:monospace}
+  .lb-date{color:#444;font-size:.72rem;margin-left:.3rem}
+  .lb-empty{color:#555;text-align:center;padding:1.5rem;font-size:.85rem}
+  .lb-self{background:rgba(255,107,53,.08);border-radius:4px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back" href="../index.html">← Back</a>
+  <h1>🧱 Breakout</h1>
+  <button id="muteBtn" style="background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:.3rem .6rem;cursor:pointer;font-size:.9rem;line-height:1">🔊</button>
+  <button class="btn" id="lbBtn" style="font-size:.78rem;padding:.3rem .8rem">🏆 LB</button>
+</div>
+<div class="hud">Score: <span id="score">0</span> &nbsp; Best: <span id="best">0</span> &nbsp; Lives: <span id="lives">3</span> &nbsp; Level: <span id="level">1</span></div>
+<canvas id="c"></canvas>
+<div class="overlay" id="ov">
+  <div style="font-size:2.5rem">🧱</div>
+  <h2>Breakout</h2>
+  <p>Mouse / touch to move paddle · click to launch</p>
+  <button class="btn" id="startBtn">▶ Start</button>
+</div>
+<div class="lb-wrap" id="lbWrap">
+  <div class="lb-modal">
+    <button class="lb-close" id="lbClose">✕</button>
+    <h2>🏆 Breakout — Leaderboard</h2>
+    <div id="lbList"><div class="lb-empty">Loading…</div></div>
+  </div>
+</div>
+
+<script type="module">
+import GS from '../firebase-scores.js';
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+
+// ── SOUND ──
+let audioCtx=null, muted=localStorage.getItem('chudland_muted')==='1';
+const muteBtn=document.getElementById('muteBtn');
+muteBtn.textContent=muted?'🔇':'🔊';
+muteBtn.addEventListener('click',()=>{
+  muted=!muted;
+  localStorage.setItem('chudland_muted',muted?'1':'0');
+  muteBtn.textContent=muted?'🔇':'🔊';
+});
+function getACtx(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function playSound(freq,dur,type='square',vol=0.06){
+  if(muted)return;
+  try{
+    const a=getACtx();if(a.state==='suspended')a.resume();
+    const o=a.createOscillator(),g=a.createGain();
+    o.connect(g);g.connect(a.destination);
+    o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+dur);
+    o.start();o.stop(a.currentTime+dur);
+  }catch(e){}
+}
+function playLevelUp(){
+  [784,988,1319].forEach((f,i)=>setTimeout(()=>playSound(f,0.15,'sine',0.07),i*90));
+}
+const W=canvas.width=Math.min(420,window.innerWidth-8);
+const H=canvas.height=Math.min(580,window.innerHeight-130);
+
+const PAD_W=80,PAD_H=12,BALL_R=7;
+const BRICK_ROWS=5,BRICK_COLS=8,BRICK_H=18,BRICK_GAP=5;
+const BRICK_PAD=28;
+const BRICK_W=(W-BRICK_PAD*2-(BRICK_COLS-1)*BRICK_GAP)/BRICK_COLS;
+const COLORS=['#ff3b30','#ff6b35','#ff9f0a','#30d158','#5e9bff','#bf5af2'];
+
+let pad,ball,bricks,score,lives,level,best=parseInt(localStorage.getItem('hs_breakout')||0),running=false,raf;
+document.getElementById('best').textContent=best;
+GS.onAuth(async u=>{if(u){const s=await GS.getScore('breakout');if(s&&s.bestScore>best){best=s.bestScore;document.getElementById('best').textContent=best;}}});
+
+function initLevel(){
+  pad={x:W/2-PAD_W/2,y:H-30,w:PAD_W,h:PAD_H};
+  const spd=3+level*.5;
+  ball={x:W/2,y:H-50,vx:spd*(Math.random()>.5?1:-1),vy:-spd,r:BALL_R,stuck:false};
+  bricks=[];
+  for(let r=0;r<BRICK_ROWS;r++)
+    for(let c=0;c<BRICK_COLS;c++)
+      bricks.push({x:BRICK_PAD+c*(BRICK_W+BRICK_GAP),y:50+r*(BRICK_H+BRICK_GAP),w:BRICK_W,h:BRICK_H,color:COLORS[r%COLORS.length],alive:true});
+}
+function init(){
+  score=0;lives=3;level=1;
+  document.getElementById('score').textContent=0;
+  document.getElementById('lives').textContent=3;
+  document.getElementById('level').textContent=1;
+  initLevel();
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // bg grid subtle
+  ctx.strokeStyle='#1a1a1a';ctx.lineWidth=.5;
+  for(let x=0;x<W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // bricks
+  bricks.filter(b=>b.alive).forEach(b=>{
+    ctx.fillStyle=b.color;
+    ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,4);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.15)';
+    ctx.fillRect(b.x+2,b.y+2,b.w-4,4);
+  });
+
+  // paddle
+  const grad=ctx.createLinearGradient(pad.x,0,pad.x+pad.w,0);
+  grad.addColorStop(0,'#ff3b30');grad.addColorStop(1,'#ff6b35');
+  ctx.fillStyle=grad;
+  ctx.beginPath();ctx.roundRect(pad.x,pad.y,pad.w,pad.h,6);ctx.fill();
+
+  // ball
+  const bg=ctx.createRadialGradient(ball.x-2,ball.y-2,1,ball.x,ball.y,ball.r);
+  bg.addColorStop(0,'#fff');bg.addColorStop(1,'#ff9f0a');
+  ctx.fillStyle=bg;
+  ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();
+
+  // glow trail
+  ctx.fillStyle='rgba(255,159,10,.15)';
+  ctx.beginPath();ctx.arc(ball.x-ball.vx*1.5,ball.y-ball.vy*1.5,ball.r*1.5,0,Math.PI*2);ctx.fill();
+}
+
+function tick(){
+  ball.x+=ball.vx;ball.y+=ball.vy;
+
+  if(ball.x-ball.r<0){ball.x=ball.r;ball.vx*=-1;}
+  if(ball.x+ball.r>W){ball.x=W-ball.r;ball.vx*=-1;}
+  if(ball.y-ball.r<0){ball.y=ball.r;ball.vy*=-1;}
+
+  // paddle
+  if(ball.y+ball.r>pad.y&&ball.y+ball.r<pad.y+pad.h+ball.r&&ball.x>pad.x&&ball.x<pad.x+pad.w){
+    ball.vy=-Math.abs(ball.vy);
+    ball.vx+=((ball.x-(pad.x+pad.w/2))/(pad.w/2))*2;
+    ball.vx=Math.max(-8,Math.min(8,ball.vx));
+  }
+
+  // bricks
+  for(const b of bricks){
+    if(!b.alive)continue;
+    if(ball.x+ball.r>b.x&&ball.x-ball.r<b.x+b.w&&ball.y+ball.r>b.y&&ball.y-ball.r<b.y+b.h){
+      b.alive=false;
+      score+=10*level;
+      document.getElementById('score').textContent=score;
+      if(score>best){best=score;localStorage.setItem('hs_breakout',best);document.getElementById('best').textContent=best;}
+      playSound(440,0.04,'square',0.05);
+      const overlapL=ball.x+ball.r-b.x, overlapR=b.x+b.w-ball.x+ball.r;
+      const overlapT=ball.y+ball.r-b.y, overlapB=b.y+b.h-ball.y+ball.r;
+      if(Math.min(overlapL,overlapR)<Math.min(overlapT,overlapB))ball.vx*=-1;
+      else ball.vy*=-1;
+      break;
+    }
+  }
+
+  if(ball.y>H+20){
+    lives--;document.getElementById('lives').textContent=lives;
+    if(lives<=0){endGame(false);return;}
+    playSound(150,0.5,'sawtooth',0.07);
+    initLevel();
+  }
+  if(bricks.every(b=>!b.alive)){
+    level++;document.getElementById('level').textContent=level;
+    playLevelUp();
+    initLevel();
+  }
+
+  draw();
+  raf=requestAnimationFrame(tick);
+}
+
+function endGame(win){
+  cancelAnimationFrame(raf);running=false;
+  GS.saveScore('breakout',score);
+  if(GS.user)GS.upsertLeaderboard('breakout',score);
+  const ov=document.getElementById('ov');
+  ov.innerHTML=`<div style="font-size:2.5rem">${win?'🏆':'💀'}</div><h2>${win?'You Win!':'Game Over'}</h2><p>Score: ${score} · Best: ${best}</p><div style="display:flex;gap:.5rem"><button class="btn" id="startBtn">${win?'▶ Play Again':'▶ Try Again'}</button><button class="btn" id="goLbBtn" style="background:#1a1a1a;border:1px solid #2e2e2e">🏆 LB</button></div>`;
+  ov.style.display='flex';
+  document.getElementById('startBtn').addEventListener('click',startGame);
+  document.getElementById('goLbBtn').addEventListener('click',openLb);
+}
+
+function startGame(){
+  document.getElementById('ov').style.display='none';
+  init();running=true;
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
+}
+
+// controls
+canvas.addEventListener('mousemove',e=>{
+  const rect=canvas.getBoundingClientRect();
+  pad.x=e.clientX-rect.left-pad.w/2;
+  pad.x=Math.max(0,Math.min(W-pad.w,pad.x));
+});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const rect=canvas.getBoundingClientRect();
+  pad.x=e.touches[0].clientX-rect.left-pad.w/2;
+  pad.x=Math.max(0,Math.min(W-pad.w,pad.x));
+},{passive:false});
+
+document.getElementById('startBtn').addEventListener('click',startGame);
+draw();
+
+async function openLb(){
+  document.getElementById('lbWrap').classList.add('open');
+  const list=document.getElementById('lbList');
+  list.innerHTML='<div class="lb-empty">Loading…</div>';
+  try{
+    const[entries,myEntry]=await Promise.all([GS.getLeaderboard('breakout',10),GS.getUserLeaderboardEntry('breakout')]);
+    if(!entries.length){list.innerHTML='<div class="lb-empty">No entries yet — be the first!</div>';return;}
+    const medals=['🥇','🥈','🥉'];
+    const isInTop=myEntry&&entries.some(e=>e.id===myEntry.id);
+    let html=entries.map((e,i)=>{
+      const isSelf=myEntry&&e.id===myEntry.id;
+      return`<div class="lb-entry${isSelf?' lb-self':''}"><span class="lb-rank">${medals[i]||'#'+(i+1)}</span><span class="lb-name">${e.displayName||'Anonymous'}</span><span class="lb-score">${e.score.toLocaleString()}</span><span class="lb-date">${e.date||''}</span></div>`;
+    }).join('');
+    if(myEntry&&!isInTop)html+=`<div class="lb-entry lb-self"><span class="lb-rank">—</span><span class="lb-name">${myEntry.displayName||'Anonymous'} (you)</span><span class="lb-score">${myEntry.score.toLocaleString()}</span><span class="lb-date">${myEntry.date||''}</span></div>`;
+    list.innerHTML=html;
+  }catch{list.innerHTML='<div class="lb-empty">Couldn\'t load leaderboard</div>';}
+}
+document.getElementById('lbBtn').addEventListener('click',openLb);
+document.getElementById('lbClose').addEventListener('click',()=>document.getElementById('lbWrap').classList.remove('open'));
+document.getElementById('lbWrap').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('open');});
+</script>
+</body>
+</html>

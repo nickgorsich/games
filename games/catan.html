@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>🎲 Catan Dice</title>
+<style>
+:root{--bg:#0f0f0f;--surface:#1a1a1a;--surface2:#242424;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#ff6b35;--radius:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:1rem 1rem 2rem}
+
+/* ── Header ── */
+.top{width:100%;max-width:800px;display:flex;align-items:center;justify-content:space-between;padding:.75rem 0 1.2rem}
+.back{background:none;border:1px solid var(--border);color:var(--muted);padding:.35rem .9rem;border-radius:8px;cursor:pointer;font-size:.8rem;text-decoration:none;display:inline-flex;align-items:center;gap:.4rem}
+.back:hover{color:var(--text);border-color:#444}
+h1{font-size:1.4rem;font-weight:900;background:linear-gradient(135deg,#ff6b35,#ff3b30);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.auth-btn{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:.35rem .9rem;border-radius:8px;cursor:pointer;font-size:.8rem}
+.auth-btn:hover{border-color:#444}
+
+/* ── Layout ── */
+.main{width:100%;max-width:800px;display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+@media(max-width:640px){.main{grid-template-columns:1fr}}
+
+/* ── Dice Panel ── */
+.dice-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;display:flex;flex-direction:column;align-items:center;gap:1rem}
+.dice-row{display:flex;gap:1.5rem;align-items:center}
+.die{font-size:5rem;line-height:1;cursor:default;transition:transform .08s;user-select:none;filter:drop-shadow(0 4px 12px rgba(255,107,53,.3))}
+.die.rolling{animation:spin .08s linear infinite}
+@keyframes spin{0%{transform:rotate(-5deg) scale(.97)}50%{transform:rotate(5deg) scale(1.03)}100%{transform:rotate(-5deg) scale(.97)}}
+.total-display{font-size:3.5rem;font-weight:900;color:var(--text);font-variant-numeric:tabular-nums;min-width:80px;text-align:center}
+.total-display.rolled{animation:pop .25s ease}
+@keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.total-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+
+.roll-btn{width:100%;padding:.8rem;background:linear-gradient(135deg,#ff6b35,#ff3b30);border:none;color:#fff;border-radius:10px;font-size:1.1rem;font-weight:700;cursor:pointer;transition:filter .15s,transform .1s}
+.roll-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.roll-btn:active{transform:translateY(0)}
+.roll-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;width:100%}
+.stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.5rem .7rem;text-align:center}
+.stat-val{font-size:1.2rem;font-weight:700;color:var(--accent)}
+.stat-lbl{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+
+/* ── Chart Panel ── */
+.chart-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem}
+.panel-title{font-size:.85rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem}
+.chart{display:flex;align-items:flex-end;gap:4px;height:180px;padding-bottom:28px;position:relative}
+.bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1;height:100%;position:relative}
+.bar-count{font-size:.65rem;color:var(--muted);margin-bottom:2px;min-height:14px;font-weight:600}
+.bar-fill{width:100%;border-radius:4px 4px 0 0;transition:height .4s cubic-bezier(.34,1.56,.64,1);min-height:0;position:relative}
+.bar-label{position:absolute;bottom:-22px;font-size:.72rem;color:var(--muted);font-weight:700}
+.bar-col.is7 .bar-fill{box-shadow:0 0 8px currentColor}
+
+/* bar colors by roll probability */
+.bar-col[data-n="2"] .bar-fill,.bar-col[data-n="12"] .bar-fill{background:#555}
+.bar-col[data-n="3"] .bar-fill,.bar-col[data-n="11"] .bar-fill{background:#5e9bff}
+.bar-col[data-n="4"] .bar-fill,.bar-col[data-n="10"] .bar-fill{background:#ffd60a}
+.bar-col[data-n="5"] .bar-fill,.bar-col[data-n="9"] .bar-fill{background:#ff9f0a}
+.bar-col[data-n="6"] .bar-fill,.bar-col[data-n="8"] .bar-fill{background:#ff6b35}
+.bar-col[data-n="7"] .bar-fill{background:#ff3b30}
+.bar-col[data-n="7"] .bar-label{color:#ff3b30}
+
+/* Expected probability overlay */
+.expected-line{position:absolute;width:100%;border-top:1px dashed #333;pointer-events:none}
+
+/* ── Roll History ── */
+.history-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem;grid-column:1/-1}
+.history-inner{display:flex;flex-wrap:wrap;gap:.4rem;max-height:120px;overflow-y:auto}
+.roll-chip{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:.2rem .55rem;font-size:.82rem;font-family:monospace;font-weight:700;transition:background .1s}
+.roll-chip.n7{background:rgba(255,59,48,.15);border-color:#ff3b30;color:#ff5f54}
+.roll-chip.n6,.roll-chip.n8{background:rgba(255,107,53,.12);border-color:#ff6b35;color:#ff8c5f}
+
+/* ── Bottom controls ── */
+.controls{display:flex;gap:.75rem;width:100%;max-width:800px;margin-top:.8rem}
+.ctrl-btn{flex:1;padding:.65rem;border-radius:10px;font-size:.9rem;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:all .15s}
+.ctrl-btn:hover{background:var(--surface2);border-color:#555}
+.ctrl-btn.danger{border-color:#ff3b30;color:#ff3b30}
+.ctrl-btn.danger:hover{background:rgba(255,59,48,.1)}
+
+/* ── Past Games Modal ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;max-width:600px;width:90%;max-height:85vh;overflow-y:auto;position:relative}
+.modal h2{font-size:1.1rem;font-weight:700;margin-bottom:1rem}
+.modal-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer;padding:.2rem}
+.game-entry{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.75rem 1rem;margin-bottom:.6rem;cursor:pointer;transition:border-color .15s}
+.game-entry:hover{border-color:#555}
+.game-entry-header{display:flex;justify-content:space-between;align-items:center}
+.game-entry-date{font-weight:700;font-size:.9rem}
+.game-entry-meta{font-size:.75rem;color:var(--muted)}
+.mini-chart{display:flex;align-items:flex-end;gap:2px;height:40px;margin-top:.5rem}
+.mini-bar{flex:1;border-radius:2px 2px 0 0;min-height:2px}
+.no-games{color:var(--muted);font-size:.85rem;text-align:center;padding:2rem}
+.sign-in-note{color:var(--muted);font-size:.8rem;text-align:center;padding:1rem}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(4rem);background:#1e1e1e;border:1px solid #444;color:#f0f0f0;padding:.6rem 1.4rem;border-radius:8px;font-size:.85rem;z-index:200;transition:transform .3s,opacity .3s;opacity:0}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a href="../index.html" class="back">← ChudLand</a>
+  <h1>🎲 Catan Dice</h1>
+  <div id="authArea">
+    <button id="authBtn" title="Sign in" aria-label="Sign in" style="background:none;border:none;color:#666;cursor:pointer;padding:.4rem;min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- Dice Panel -->
+  <div class="dice-panel">
+    <div class="dice-row">
+      <div class="die" id="die1">⚅</div>
+      <div class="die" id="die2">⚅</div>
+    </div>
+    <div>
+      <div class="total-display" id="totalDisplay">—</div>
+      <div class="total-label" style="text-align:center">Total</div>
+    </div>
+    <button class="roll-btn" id="rollBtn">🎲 Roll Dice</button>
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-val" id="statTotal">0</div><div class="stat-lbl">Rolls</div></div>
+      <div class="stat-box"><div class="stat-val" id="statCommon">—</div><div class="stat-lbl">Most Common</div></div>
+      <div class="stat-box"><div class="stat-val" id="statSevens">0</div><div class="stat-lbl">Sevens 🏴‍☠️</div></div>
+    </div>
+  </div>
+
+  <!-- Chart Panel -->
+  <div class="chart-panel">
+    <div class="panel-title">Roll Distribution</div>
+    <div class="chart" id="chart">
+      <!-- bars injected by JS -->
+    </div>
+  </div>
+
+  <!-- Roll History -->
+  <div class="history-panel">
+    <div class="panel-title" style="margin-bottom:.6rem">Roll History</div>
+    <div class="history-inner" id="history">
+      <span style="color:var(--muted);font-size:.82rem">Roll to begin…</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="controls">
+  <button class="ctrl-btn" id="pastBtn">📋 Past Games</button>
+  <button class="ctrl-btn danger" id="endBtn">🏁 End Game</button>
+</div>
+
+<!-- Past Games Modal -->
+<div class="modal-overlay" id="pastModal">
+  <div class="modal">
+    <button class="modal-close" id="pastClose">✕</button>
+    <h2>📋 Past Games</h2>
+    <div id="pastGames"><div class="no-games">Loading…</div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import GS from '../firebase-scores.js';
+
+const DICE_FACES = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+const BAR_COLORS = {2:'#555',3:'#5e9bff',4:'#ffd60a',5:'#ff9f0a',6:'#ff6b35',7:'#ff3b30',8:'#ff6b35',9:'#ff9f0a',10:'#ffd60a',11:'#5e9bff',12:'#555'};
+
+let rolls = [];
+let counts = {2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0,10:0,11:0,12:0};
+let rolling = false;
+
+// Build chart
+const chart = document.getElementById('chart');
+for (let n = 2; n <= 12; n++) {
+  chart.innerHTML += `<div class="bar-col ${n===7?'is7':''}" data-n="${n}">
+    <div class="bar-count" id="cnt-${n}">0</div>
+    <div class="bar-fill" id="bar-${n}" style="height:0;background:${BAR_COLORS[n]}"></div>
+    <div class="bar-label">${n}</div>
+  </div>`;
+}
+
+function updateChart() {
+  const max = Math.max(1, ...Object.values(counts));
+  const maxH = 140;
+  for (let n = 2; n <= 12; n++) {
+    const h = (counts[n] / max) * maxH;
+    document.getElementById(`bar-${n}`).style.height = h + 'px';
+    document.getElementById(`cnt-${n}`).textContent = counts[n] || '';
+  }
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = rolls.length;
+  document.getElementById('statSevens').textContent = counts[7];
+  let maxN = 2, maxC = -1;
+  for (let n = 2; n <= 12; n++) { if (counts[n] > maxC) { maxC = counts[n]; maxN = n; } }
+  document.getElementById('statCommon').textContent = rolls.length ? `${maxN} (×${maxC})` : '—';
+}
+
+function addHistory(total) {
+  const hist = document.getElementById('history');
+  if (hist.querySelector('span')) hist.innerHTML = '';
+  const chip = document.createElement('div');
+  chip.className = `roll-chip n${total}`;
+  chip.textContent = total;
+  hist.appendChild(chip);
+  hist.scrollLeft = hist.scrollWidth;
+}
+
+function recordRoll(total) {
+  rolls.push(total);
+  counts[total]++;
+  updateChart();
+  updateStats();
+  addHistory(total);
+}
+
+// Die animation
+const die1El = document.getElementById('die1');
+const die2El = document.getElementById('die2');
+const totalEl = document.getElementById('totalDisplay');
+const rollBtn = document.getElementById('rollBtn');
+
+rollBtn.addEventListener('click', () => {
+  if (rolling) return;
+  rolling = true;
+  rollBtn.disabled = true;
+  die1El.classList.add('rolling');
+  die2El.classList.add('rolling');
+
+  let frames = 0;
+  const d1Final = Math.floor(Math.random()*6)+1;
+  const d2Final = Math.floor(Math.random()*6)+1;
+
+  const anim = setInterval(() => {
+    die1El.textContent = DICE_FACES[Math.floor(Math.random()*6)];
+    die2El.textContent = DICE_FACES[Math.floor(Math.random()*6)];
+    frames++;
+    if (frames >= 10) {
+      clearInterval(anim);
+      die1El.classList.remove('rolling');
+      die2El.classList.remove('rolling');
+      die1El.textContent = DICE_FACES[d1Final-1];
+      die2El.textContent = DICE_FACES[d2Final-1];
+      const total = d1Final + d2Final;
+      totalEl.textContent = total;
+      totalEl.className = 'total-display rolled';
+      if (total === 7) totalEl.style.color = '#ff3b30';
+      else totalEl.style.color = '';
+      setTimeout(()=>totalEl.classList.remove('rolled'), 300);
+      recordRoll(total);
+      rolling = false;
+      rollBtn.disabled = false;
+    }
+  }, 55);
+});
+
+// End game
+document.getElementById('endBtn').addEventListener('click', async () => {
+  if (rolls.length === 0) { showToast('No rolls yet!'); return; }
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const data = { date: dateStr, counts: {...counts}, rolls: [...rolls], totalRolls: rolls.length };
+
+  if (GS.user) {
+    await GS.saveCatanGame(data);
+    showToast(`✅ Game saved: ${dateStr} (${rolls.length} rolls)`);
+  } else {
+    showToast('Sign in to save games — data cleared');
+  }
+  // Reset
+  rolls = [];
+  counts = {2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0,10:0,11:0,12:0};
+  die1El.textContent = '⚅';
+  die2El.textContent = '⚅';
+  totalEl.textContent = '—';
+  totalEl.style.color = '';
+  document.getElementById('history').innerHTML = '<span style="color:var(--muted);font-size:.82rem">Roll to begin…</span>';
+  updateChart();
+  updateStats();
+});
+
+// Past games modal
+document.getElementById('pastBtn').addEventListener('click', async () => {
+  document.getElementById('pastModal').classList.add('open');
+  const container = document.getElementById('pastGames');
+  if (!GS.user) {
+    container.innerHTML = '<div class="sign-in-note">Sign in to view saved games</div>';
+    return;
+  }
+  container.innerHTML = '<div class="no-games">Loading…</div>';
+  const games = await GS.getCatanHistory(20);
+  if (!games.length) {
+    container.innerHTML = '<div class="no-games">No saved games yet — end a game to save it</div>';
+    return;
+  }
+  container.innerHTML = games.map((g,i) => {
+    const maxC = Math.max(1,...Object.values(g.counts||{}));
+    const miniBarHTML = [2,3,4,5,6,7,8,9,10,11,12].map(n => {
+      const h = Math.max(2,((g.counts[n]||0)/maxC)*40);
+      return `<div class="mini-bar" style="height:${h}px;background:${BAR_COLORS[n]}"></div>`;
+    }).join('');
+    return `<div class="game-entry" data-idx="${i}">
+      <div class="game-entry-header">
+        <span class="game-entry-date">${g.date}</span>
+        <span class="game-entry-meta">${g.totalRolls} rolls · 7s: ${g.counts[7]||0}</span>
+      </div>
+      <div class="mini-chart">${miniBarHTML}</div>
+    </div>`;
+  }).join('');
+});
+document.getElementById('pastClose').addEventListener('click', () => document.getElementById('pastModal').classList.remove('open'));
+document.getElementById('pastModal').addEventListener('click', e => { if(e.target===e.currentTarget) e.currentTarget.classList.remove('open'); });
+
+// Auth
+const CATAN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>`;
+const CATAN_IBTN = `background:none;border:none;cursor:pointer;padding:.4rem;min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px`;
+GS.onAuth(user => {
+  const area = document.getElementById('authArea');
+  if (user) {
+    area.innerHTML = `<button id="soBtn" title="Signed in as ${user.displayName||'User'} · Click to sign out" aria-label="Sign out" style="${CATAN_IBTN};color:var(--accent)">${CATAN_SVG}</button>`;
+    document.getElementById('soBtn').addEventListener('click', ()=>GS.signOutUser());
+  } else {
+    area.innerHTML = `<button id="authBtn" title="Sign in" aria-label="Sign in" style="${CATAN_IBTN};color:#666">${CATAN_SVG}</button>`;
+    document.getElementById('authBtn').addEventListener('click', ()=>GS.signIn());
+  }
+});
+document.getElementById('authBtn').addEventListener('click', ()=>GS.signIn());
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

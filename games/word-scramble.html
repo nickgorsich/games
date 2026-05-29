@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Word Scramble</title>
+<style>
+  :root{--bg:#0f0f0f;--surface:#1a1a1a;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#64d2ff;--green:#30d158;--red:#ff3b30;--orange:#ff9f0a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  .topbar{width:100%;display:flex;align-items:center;padding:.8rem 1rem;border-bottom:1px solid var(--border);background:var(--surface);gap:1rem}
+  .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--text)}
+  h1{font-size:1rem;font-weight:700;flex:1}
+  /* Mode select */
+  #modeScreen{display:flex;flex-direction:column;align-items:center;gap:1.5rem;padding:3rem 1rem;width:100%;max-width:440px;text-align:center}
+  #modeScreen h2{font-size:1.4rem;font-weight:800}
+  #modeScreen .sub{color:var(--muted);font-size:.85rem}
+  .mode-cards{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;width:100%}
+  .mode-card{flex:1;min-width:160px;background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:1.4rem 1rem;cursor:pointer;transition:border-color .15s,background .15s;text-align:center}
+  .mode-card:hover{border-color:var(--accent);background:#1e2a30}
+  .mode-card.hard:hover{border-color:var(--orange);background:#2a1e10}
+  .mode-card h3{font-size:1rem;font-weight:800;margin-bottom:.3rem}
+  .mode-card .mode-desc{font-size:.78rem;color:var(--muted);line-height:1.5}
+  .mode-card .mode-badge{display:inline-block;font-size:.68rem;font-weight:700;padding:.2rem .5rem;border-radius:4px;margin-bottom:.6rem}
+  .mode-card.normal .mode-badge{background:rgba(100,210,255,.15);color:var(--accent)}
+  .mode-card.hard .mode-badge{background:rgba(255,159,10,.15);color:var(--orange)}
+  /* Game area */
+  .game{display:flex;flex-direction:column;align-items:center;gap:1.2rem;padding:1.5rem 1rem;width:100%;max-width:440px}
+  .meta{display:flex;gap:1.5rem;font-size:.85rem;color:var(--muted)}
+  .meta span{color:var(--text);font-weight:700}
+  .mode-pill{display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;font-weight:700;padding:.2rem .6rem;border-radius:20px;letter-spacing:.04em}
+  .mode-pill.normal{background:rgba(100,210,255,.12);color:var(--accent)}
+  .mode-pill.hard{background:rgba(255,159,10,.12);color:var(--orange)}
+  .timer-bar{width:100%;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+  .timer-fill{height:100%;background:var(--accent);transition:width .2s linear;border-radius:3px}
+  .category{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .scrambled{font-weight:900;letter-spacing:.12em;color:var(--accent);text-transform:uppercase;text-align:center;word-break:break-all}
+  .scrambled.short{font-size:3rem}
+  .scrambled.long{font-size:2rem}
+  .hint-text{font-size:.8rem;color:var(--muted);min-height:1.2rem;font-style:italic;text-align:center}
+  input{background:var(--surface);border:2px solid var(--border);border-radius:10px;color:var(--text);font-size:1.5rem;font-weight:700;text-align:center;padding:.6rem;width:100%;text-transform:uppercase;outline:none;letter-spacing:.1em;transition:border-color .15s}
+  input:focus{border-color:var(--accent)}
+  input.correct{border-color:var(--green);background:#0a2a14}
+  input.wrong{border-color:var(--red);background:#2a0a0a}
+  .row{display:flex;gap:.6rem;width:100%}
+  .btn{flex:1;padding:.6rem;border:none;border-radius:8px;font-size:.85rem;font-weight:700;cursor:pointer;min-height:44px}
+  .btn.primary{background:var(--accent);color:#000}
+  .btn.hard-primary{background:var(--orange);color:#000}
+  .btn.secondary{background:var(--surface);color:var(--muted);border:1px solid var(--border)}
+  .btn:hover{filter:brightness(.9)}
+  .progress{display:flex;gap:4px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--border)}
+  .dot.done{background:var(--green)}.dot.current{background:var(--accent)}.dot.current.hard{background:var(--orange)}.dot.wrong2{background:var(--red)}
+  .result{font-size:1rem;min-height:1.4rem;font-weight:600;text-align:center}
+  /* Leaderboard */
+  .lb-wrap{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+  .lb-wrap.open{opacity:1;pointer-events:all}
+  .lb-modal{background:#111;border:1px solid #2e2e2e;border-radius:8px;padding:1.5rem;width:90%;max-width:440px;max-height:82vh;overflow-y:auto;position:relative}
+  .lb-modal h2{font-size:1.05rem;font-weight:700;margin-bottom:.8rem}
+  .lb-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:#666;font-size:1.1rem;cursor:pointer}
+  .lb-tabs{display:flex;gap:.4rem;margin-bottom:1rem}
+  .lb-tab{flex:1;padding:.4rem;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--muted);font-size:.82rem;font-weight:700;cursor:pointer}
+  .lb-tab.active.normal{border-color:var(--accent);color:var(--accent);background:rgba(100,210,255,.08)}
+  .lb-tab.active.hard{border-color:var(--orange);color:var(--orange);background:rgba(255,159,10,.08)}
+  .lb-entry{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid #1e1e1e;font-size:.82rem}
+  .lb-rank{width:22px;color:#555;font-weight:700;font-family:monospace}
+  .lb-name{flex:1;color:#d0d0d0}
+  .lb-score{font-weight:700;font-family:monospace}
+  .lb-score.normal{color:var(--accent)}
+  .lb-score.hard{color:var(--orange)}
+  .lb-date{color:#444;font-size:.72rem;margin-left:.3rem}
+  .lb-empty{color:#555;text-align:center;padding:1.5rem;font-size:.85rem}
+  .lb-self{background:rgba(100,210,255,.06);border-radius:4px}
+  .lb-self.hard{background:rgba(255,159,10,.06)}
+  .lb-note-text{font-size:.72rem;color:#444;margin-bottom:.8rem}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back" href="../index.html">← Back</a>
+  <h1>🔤 Word Scramble</h1>
+  <button class="btn secondary" id="lbBtn" style="flex:0;white-space:nowrap;font-size:.78rem;padding:.3rem .8rem">🏆 LB</button>
+</div>
+
+<div id="modeScreen">
+  <h2>Word Scramble</h2>
+  <p class="sub">Unscramble the word before time runs out. All 10 correct = leaderboard eligible.</p>
+  <div class="mode-cards">
+    <div class="mode-card normal" id="normalCard">
+      <span class="mode-badge">NORMAL</span>
+      <h3>Normal</h3>
+      <p class="mode-desc">4–5 letter words<br>20 seconds per word<br>specific category hints</p>
+    </div>
+    <div class="mode-card hard" id="hardCard">
+      <span class="mode-badge">HARD</span>
+      <h3>Hard</h3>
+      <p class="mode-desc">6+ letter words<br>30 seconds per word<br>specific category hints</p>
+    </div>
+  </div>
+</div>
+
+<div class="game" id="gameArea" style="display:none">
+  <div class="meta">Round: <span id="round">1</span>/10 &nbsp; Score: <span id="score">0</span> &nbsp; Best: <span id="best">0</span> &nbsp; <span class="mode-pill" id="modePill">Normal</span></div>
+  <div class="progress" id="dots"></div>
+  <div class="timer-bar"><div class="timer-fill" id="tbar" style="width:100%"></div></div>
+  <div class="category" id="cat"></div>
+  <div class="scrambled short" id="scrambled"></div>
+  <div class="hint-text" id="hint"></div>
+  <input type="text" id="ans" placeholder="Type answer…" autocomplete="off" autocorrect="off" spellcheck="false"/>
+  <div class="result" id="result"></div>
+  <div class="row">
+    <button class="btn secondary" onclick="showHint()">💡 Hint</button>
+    <button class="btn primary" id="submitBtn" onclick="submit()">Check ↵</button>
+  </div>
+</div>
+
+<div class="lb-wrap" id="lbWrap">
+  <div class="lb-modal">
+    <button class="lb-close" id="lbClose">✕</button>
+    <h2>🏆 Word Scramble — Leaderboard</h2>
+    <div class="lb-tabs">
+      <button class="lb-tab active normal" id="tabNormal">Normal</button>
+      <button class="lb-tab" id="tabHard">Hard</button>
+    </div>
+    <p class="lb-note-text">Fastest perfect scores — all 10 correct, no hints</p>
+    <div id="lbList"><div class="lb-empty">Loading…</div></div>
+  </div>
+</div>
+
+<script type="module">
+import GS from '../firebase-scores.js';
+
+// ── Word lists ──────────────────────────────────────────────────────
+// Normal: 4-5 letter words only, specific categories
+const normalWords = [
+  // Big Cats
+  {w:'LION',c:'Big Cat',h:'King of the jungle'},{w:'PUMA',c:'Big Cat',h:'Mountain lion of the Americas'},{w:'LYNX',c:'Big Cat',h:'Wild cat with tufted ears'},{w:'TIGER',c:'Big Cat',h:'Orange and black striped big cat'},
+  // Bears
+  {w:'PANDA',c:'Bear',h:'Black and white bear from China'},{w:'POLAR',c:'Bear',h:'White bear of the Arctic'},
+  // Birds
+  {w:'DUCK',c:'Waterfowl',h:'Quacks and swims'},{w:'SWAN',c:'Waterfowl',h:'Graceful white water bird'},{w:'WREN',c:'Bird',h:'Tiny energetic songbird'},{w:'DOVE',c:'Bird',h:'Symbol of peace, white bird'},
+  {w:'HAWK',c:'Bird of Prey',h:'Sharp-eyed hunting bird'},{w:'EAGLE',c:'Bird of Prey',h:'National bird of the USA'},{w:'RAVEN',c:'Bird',h:'Intelligent all-black bird'},{w:'CRANE',c:'Bird',h:'Tall elegant wading bird'},
+  // Ocean Animals
+  {w:'CRAB',c:'Crustacean',h:'Walks sideways, has claws'},{w:'CLAM',c:'Shellfish',h:'Bivalve mollusk found at the beach'},{w:'TUNA',c:'Ocean Fish',h:'Popular fish in sushi and cans'},
+  {w:'SHARK',c:'Ocean Fish',h:'Apex predator with rows of teeth'},{w:'WHALE',c:'Ocean Mammal',h:'Largest animal on Earth'},{w:'ORCA',c:'Ocean Mammal',h:'Black and white killer whale'},
+  // Land Animals
+  {w:'WOLF',c:'Canine',h:'Howls at the moon'},{w:'DEER',c:'Deer Family',h:'Has antlers, very fast'},{w:'MOOSE',c:'Deer Family',h:'Largest member of the deer family'},
+  {w:'FROG',c:'Amphibian',h:'Jumps and lives near ponds'},{w:'TOAD',c:'Amphibian',h:'Warty cousin of the frog'},
+  {w:'GOAT',c:'Farm Animal',h:'Climbs mountains, gives milk'},{w:'BULL',c:'Farm Animal',h:'Male cow, charges red capes'},{w:'BOAR',c:'Wild Animal',h:'Wild pig with tusks'},
+  {w:'HIPPO',c:'African Animal',h:'Huge river animal from Africa'},{w:'ZEBRA',c:'African Animal',h:'Striped horse-like animal'},
+  {w:'KOALA',c:'Marsupial',h:'Eats eucalyptus leaves in Australia'},{w:'OTTER',c:'River Mammal',h:'Swims on its back, holds hands with partner'},
+  // Fruit
+  {w:'PLUM',c:'Fruit',h:'Small purple stone fruit'},{w:'LIME',c:'Citrus Fruit',h:'Sour green citrus fruit'},{w:'KIWI',c:'Fruit',h:'Brown fuzzy fruit with green inside'},
+  {w:'PEAR',c:'Fruit',h:'Green or yellow teardrop-shaped fruit'},{w:'MANGO',c:'Tropical Fruit',h:'Sweet orange tropical fruit'},{w:'GRAPE',c:'Fruit',h:'Grows in clusters on vines'},
+  {w:'LEMON',c:'Citrus Fruit',h:'Sour yellow citrus fruit'},{w:'PEACH',c:'Fruit',h:'Fuzzy soft summer fruit'},
+  // Vegetables
+  {w:'CORN',c:'Vegetable',h:'Yellow vegetable on a cob'},{w:'ONION',c:'Vegetable',h:'Makes you cry when chopped'},{w:'BEET',c:'Vegetable',h:'Deep red root vegetable'},
+  {w:'KALE',c:'Leafy Green',h:'Dark leafy green superfood'},
+  // Other Food
+  {w:'TACO',c:'Mexican Food',h:'Folded tortilla with fillings'},{w:'RICE',c:'Grain',h:'Staple grain eaten worldwide'},{w:'CAKE',c:'Dessert',h:'Sweet baked birthday treat'},
+  {w:'PIZZA',c:'Italian Food',h:'Flatbread with toppings'},{w:'BACON',c:'Breakfast Food',h:'Crispy cured pork strips'},{w:'BREAD',c:'Baked Good',h:'Baked from flour and yeast'},
+  {w:'STEAK',c:'Meat',h:'Thick cut of beef'},{w:'PASTA',c:'Italian Food',h:'Italian noodle dish'},{w:'DONUT',c:'Dessert',h:'Fried ring of sweet dough'},
+  {w:'CREAM',c:'Dairy',h:'Thick layer skimmed from the top of milk'},{w:'SALAD',c:'Dish',h:'Bowl of fresh vegetables'},{w:'NACHO',c:'Snack',h:'Tortilla chip with cheese'},
+  {w:'SUSHI',c:'Japanese Food',h:'Rice rolls with raw fish'},{w:'BAGEL',c:'Bread',h:'Round bread with a hole, toasted'},
+  // Countries (4-5 letters)
+  {w:'PERU',c:'South American Country',h:'Home of Machu Picchu'},{w:'CUBA',c:'Caribbean Country',h:'Island nation 90 miles from Florida'},
+  {w:'IRAN',c:'Middle Eastern Country',h:'Capital is Tehran'},{w:'LAOS',c:'Asian Country',h:'Landlocked Southeast Asian nation'},
+  {w:'JAPAN',c:'Asian Country',h:'Land of the Rising Sun'},{w:'EGYPT',c:'African Country',h:'Home of the ancient pyramids'},
+  {w:'CHINA',c:'Asian Country',h:'Most populous country in the world'},{w:'SPAIN',c:'European Country',h:'Famous for flamenco and tapas'},
+  {w:'ITALY',c:'European Country',h:'Boot-shaped country in Europe'},{w:'INDIA',c:'Asian Country',h:'Home of the Taj Mahal'},
+  {w:'CHILE',c:'South American Country',h:'Long thin country along South America\'s coast'},{w:'KENYA',c:'African Country',h:'Famous for safaris and marathon runners'},
+  {w:'NEPAL',c:'Asian Country',h:'Home of Mount Everest'},
+  // Cities (4-5 letters)
+  {w:'ROME',c:'European City',h:'City of the Colosseum and the Vatican'},{w:'OSLO',c:'Scandinavian City',h:'Capital of Norway'},
+  {w:'PARIS',c:'European City',h:'City of the Eiffel Tower'},{w:'TOKYO',c:'Asian City',h:'Largest city in Japan'},
+  {w:'CAIRO',c:'African City',h:'Capital of Egypt near the pyramids'},{w:'DUBAI',c:'Middle Eastern City',h:'Famous for skyscrapers and luxury'},
+  {w:'SEOUL',c:'Asian City',h:'Capital of South Korea'},
+  // Sports (4-5 letters)
+  {w:'GOLF',c:'Golf',h:'Hit a ball into 18 holes'},{w:'POLO',c:'Equestrian Sport',h:'Played on horseback with mallets'},
+  {w:'JUDO',c:'Martial Art',h:'Japanese martial art using throws'},{w:'LUGE',c:'Winter Sport',h:'Sliding down an icy track on a small sled'},
+  {w:'RUGBY',c:'Team Sport',h:'Contact sport with an oval ball'},{w:'CHESS',c:'Board Game',h:'Kings, queens, and strategy'},
+  {w:'DARTS',c:'Pub Game',h:'Throw small missiles at a circular board'},{w:'RELAY',c:'Track Event',h:'Race where teammates pass a baton'},
+  {w:'SKATE',c:'Skating',h:'Glide on ice or roll on wheels'},{w:'CANOE',c:'Water Sport',h:'Narrow boat paddled through water'},
+  {w:'RODEO',c:'Western Sport',h:'Cowboy competition with bull riding and roping'},
+  // Music Instruments (4-5 letters)
+  {w:'DRUMS',c:'Percussion',h:'Hit with sticks, keeps the beat'},{w:'BANJO',c:'String Instrument',h:'5-stringed American folk instrument'},
+  {w:'CELLO',c:'String Instrument',h:'Large bowed string instrument played sitting'},{w:'FLUTE',c:'Wind Instrument',h:'You blow across the mouthpiece sideways'},
+  {w:'PIANO',c:'Keyboard Instrument',h:'88 keys, black and white'},
+  {w:'OBOE',c:'Wind Instrument',h:'Double-reed woodwind with a nasal tone'},{w:'HARP',c:'String Instrument',h:'Tall triangular plucked instrument'},
+  {w:'LUTE',c:'String Instrument',h:'Ancient pear-shaped stringed instrument'},
+  // Music Terms (4-5 letters)
+  {w:'JAZZ',c:'Music Genre',h:'Improvised American music born in New Orleans'},{w:'BASS',c:'Music Term',h:'Deep low-pitched sound or instrument'},
+  {w:'RIFF',c:'Guitar Term',h:'Short repeated catchy guitar pattern'},{w:'BEAT',c:'Music Term',h:'The rhythmic pulse of a song'},
+  {w:'TEMPO',c:'Music Term',h:'The speed of a piece of music'},{w:'CHORD',c:'Music Theory',h:'Multiple notes played together simultaneously'},
+  {w:'LYRIC',c:'Songwriting',h:'The words of a song'},{w:'PITCH',c:'Music Theory',h:'How high or low a note sounds'},
+  {w:'ALBUM',c:'Music Release',h:'A collection of songs released together'},{w:'GENRE',c:'Music Term',h:'A category of music like rock or pop'},
+  {w:'VOCAL',c:'Singing',h:'Relating to singing with the human voice'},{w:'OPERA',c:'Classical Music',h:'Dramatic performance sung in full'},
+  // Nature - Weather
+  {w:'MIST',c:'Weather',h:'Light fog close to the ground'},{w:'HAIL',c:'Weather',h:'Ice pellets falling from the sky'},
+  {w:'SLEET',c:'Weather',h:'Mix of rain and snow'},{w:'STORM',c:'Weather',h:'Violent weather with wind and rain'},
+  {w:'CLOUD',c:'Weather',h:'Water vapor floating in the sky'},{w:'FROST',c:'Weather',h:'Ice crystals that form on cold surfaces'},
+  {w:'SMOG',c:'Weather',h:'Polluted foggy air over a city'},
+  // Nature - Landforms
+  {w:'DUNE',c:'Desert Landform',h:'Hill of sand shaped by wind'},{w:'MESA',c:'Landform',h:'Flat-topped hill with steep sides'},
+  {w:'ATOLL',c:'Ocean Landform',h:'Ring-shaped coral island'},{w:'DELTA',c:'River Landform',h:'Where a river fans into the sea'},
+  {w:'FJORD',c:'Coastal Landform',h:'Narrow sea inlet between cliffs'},{w:'GORGE',c:'Landform',h:'Narrow valley with steep rocky walls'},
+  // Nature - Ocean & Water
+  {w:'REEF',c:'Ocean',h:'Underwater structure made of coral'},{w:'TIDE',c:'Ocean',h:'Rise and fall of the sea'},
+  {w:'CORAL',c:'Ocean',h:'Animal that builds colorful reefs'},{w:'OCEAN',c:'Body of Water',h:'Vast body of salt water'},
+  {w:'RIVER',c:'Body of Water',h:'Flowing body of fresh water'},{w:'SWAMP',c:'Wetland',h:'Waterlogged land filled with trees and mud'},
+  // Nature - Geology & Fire
+  {w:'LAVA',c:'Volcano',h:'Molten rock from a volcano'},{w:'SAND',c:'Geology',h:'Tiny grains at beaches and deserts'},
+  {w:'MAGMA',c:'Geology',h:'Molten rock below Earth\'s surface'},{w:'OZONE',c:'Atmosphere',h:'Gas layer protecting Earth from UV rays'},
+  {w:'FLAME',c:'Fire',h:'Glowing burning gas'},{w:'EMBER',c:'Fire',h:'Glowing coal from dying fire'},
+  {w:'ALGAE',c:'Biology',h:'Simple plant-like organisms in water'},{w:'FUNGI',c:'Biology',h:'Kingdom including mushrooms and mold'},
+  // Movies (4-5 letters)
+  {w:'THOR',c:'Marvel Film',h:'Hammer-wielding Avenger from Asgard'},{w:'HULK',c:'Marvel Film',h:'Big green rage monster Avenger'},
+  {w:'COCO',c:'Pixar Film',h:'A boy visits the Land of the Dead'},{w:'JAWS',c:'Horror Film',h:'Spielberg\'s killer shark masterpiece'},
+  {w:'CARS',c:'Pixar Film',h:'Lightning McQueen races for the Piston Cup'},{w:'SHREK',c:'Animated Film',h:'Lovable green ogre from the swamp'},
+  {w:'JOKER',c:'DC Film',h:'Batman\'s greatest villain origin story'},{w:'BAMBI',c:'Disney Film',h:'Disney\'s baby deer in the forest'},
+  {w:'ROCKY',c:'Sports Film',h:'Underdog boxer Sylvester Stallone'},{w:'ALIEN',c:'Sci-Fi Film',h:'In space no one can hear you scream'},
+  {w:'MULAN',c:'Disney Film',h:'Chinese warrior princess disguised as a soldier'},{w:'VENOM',c:'Marvel Film',h:'Black symbiote anti-hero'},
+  // Video Games (4-5 letters)
+  {w:'MARIO',c:'Video Game',h:'Nintendo\'s iconic red-hatted plumber'},{w:'ZELDA',c:'Video Game',h:'Princess rescued by Link in Hyrule'},
+  {w:'SONIC',c:'Video Game',h:'Sega\'s blue superfast hedgehog'},{w:'KIRBY',c:'Video Game',h:'Nintendo\'s pink puffball who copies abilities'},
+  {w:'LUIGI',c:'Video Game',h:'Mario\'s taller green-hatted brother'},
+  // Science (4-5 letters)
+  {w:'ATOM',c:'Chemistry',h:'Smallest unit of an element'},{w:'GENE',c:'Biology',h:'Unit of heredity found in DNA'},
+  {w:'CELL',c:'Biology',h:'Basic building block of all life'},{w:'VOLT',c:'Physics',h:'Unit of electrical potential'},
+  {w:'LENS',c:'Optics',h:'Curved glass that focuses or bends light'},{w:'ORBIT',c:'Astronomy',h:'Curved path of a planet around a star'},
+  {w:'LASER',c:'Physics',h:'Focused beam of coherent light'},{w:'RADAR',c:'Technology',h:'Uses radio waves to detect distant objects'},
+  {w:'HELIX',c:'Biology',h:'Spiral shape like a DNA molecule'},{w:'TOXIN',c:'Biology',h:'Poison produced by a living organism'},
+  {w:'AMBER',c:'Geology',h:'Fossilized tree resin that preserves insects'},{w:'PRISM',c:'Optics',h:'Glass shape that splits light into a rainbow'},
+  {w:'SOLAR',c:'Astronomy',h:'Relating to the sun'},{w:'LUNAR',c:'Astronomy',h:'Relating to the moon'},
+  {w:'QUARK',c:'Particle Physics',h:'Building block of protons and neutrons'},
+];
+
+// Hard: 6+ letter words, specific categories
+const hardWords = [
+  // Big Cats & Predators (6+)
+  {w:'JAGUAR',c:'Big Cat',h:'Spotted big cat of the Amazon'},{w:'COUGAR',c:'Big Cat',h:'Another name for puma or mountain lion'},
+  {w:'CHEETAH',c:'Big Cat',h:'Fastest land animal on Earth'},{w:'PANTHER',c:'Big Cat',h:'Black big cat — melanistic leopard or jaguar'},
+  // Animals (6+)
+  {w:'IGUANA',c:'Reptile',h:'Large tropical lizard with a spiny back'},{w:'TOUCAN',c:'Bird',h:'Tropical bird with a huge colorful bill'},
+  {w:'PARROT',c:'Bird',h:'Colorful bird that mimics speech'},{w:'PIGEON',c:'Bird',h:'Common city bird, also used to carry messages'},
+  {w:'FALCON',c:'Bird of Prey',h:'Fast diving hunting bird'},{w:'CONDOR',c:'Bird of Prey',h:'Largest flying bird in the Americas'},
+  {w:'PELICAN',c:'Seabird',h:'Has a large throat pouch for scooping fish'},{w:'VULTURE',c:'Bird of Prey',h:'Scavenger that circles dying animals'},
+  {w:'OSTRICH',c:'Bird',h:'Fastest bird but cannot fly'},{w:'FLAMINGO',c:'Bird',h:'Pink long-legged wading bird'},
+  {w:'PENGUIN',c:'Bird',h:'Flightless tuxedo bird from Antarctica'},
+  {w:'GORILLA',c:'Great Ape',h:'Largest of the great apes'},{w:'DOLPHIN',c:'Ocean Mammal',h:'Highly intelligent ocean mammal'},
+  {w:'GIRAFFE',c:'African Animal',h:'Tallest animal on Earth'},{w:'ELEPHANT',c:'African Animal',h:'Largest land animal with a trunk'},
+  {w:'HAMSTER',c:'Rodent',h:'Small pet rodent with cheek pouches'},{w:'LOBSTER',c:'Crustacean',h:'Clawed crustacean, turns red when cooked'},
+  {w:'MANATEE',c:'Ocean Mammal',h:'Gentle sea cow of warm coastal waters'},{w:'CHIMPANZEE',c:'Great Ape',h:'Our closest living relative in the animal kingdom'},
+  {w:'KANGAROO',c:'Marsupial',h:'Australian marsupial with a pouch'},{w:'CROCODILE',c:'Reptile',h:'Ancient armored river reptile'},
+  {w:'CHAMELEON',c:'Reptile',h:'Lizard that changes color to blend in'},{w:'PORCUPINE',c:'Rodent',h:'Rodent covered in sharp defensive quills'},
+  // Fruit & Veg (6+)
+  {w:'AVOCADO',c:'Fruit',h:'Green creamy fruit — goes on toast'},{w:'PAPAYA',c:'Tropical Fruit',h:'Orange tropical fruit with black seeds'},
+  {w:'CHERRY',c:'Fruit',h:'Small red stone fruit on a stem'},{w:'BANANA',c:'Tropical Fruit',h:'Yellow curved fruit you peel'},
+  {w:'ORANGE',c:'Citrus Fruit',h:'Round citrus fruit, same name as the color'},
+  {w:'BLUEBERRY',c:'Fruit',h:'Small blue antioxidant-rich fruit'},{w:'PINEAPPLE',c:'Tropical Fruit',h:'Spiky tropical fruit with a controversial pizza opinion'},
+  {w:'BROCCOLI',c:'Vegetable',h:'Green tree-shaped vegetable'},{w:'EGGPLANT',c:'Vegetable',h:'Purple vegetable also called aubergine'},
+  {w:'SPINACH',c:'Leafy Green',h:'Popeye\'s strength food'},{w:'PUMPKIN',c:'Vegetable',h:'Carved at Halloween, used in pie'},
+  {w:'CABBAGE',c:'Vegetable',h:'Dense leafy vegetable used in coleslaw'},
+  // Food & Dishes (6+)
+  {w:'WAFFLE',c:'Breakfast Food',h:'Grid-patterned batter cake'},{w:'MUFFIN',c:'Baked Good',h:'Small baked cup-shaped cake or bread'},
+  {w:'COOKIE',c:'Dessert',h:'Small flat sweet baked treat'},{w:'BURRITO',c:'Mexican Food',h:'Large wrapped flour tortilla'},
+  {w:'LASAGNA',c:'Italian Food',h:'Layered baked pasta dish'},{w:'PRETZEL',c:'Snack',h:'Twisted baked dough, often salty'},
+  {w:'CALZONE',c:'Italian Food',h:'Folded pizza turnover'},{w:'SPAGHETTI',c:'Italian Food',h:'Long thin pasta'},
+  {w:'TIRAMISU',c:'Dessert',h:'Italian coffee and mascarpone dessert'},{w:'MUSHROOM',c:'Fungi',h:'Fungus used widely in cooking'},
+  {w:'PANCAKES',c:'Breakfast Food',h:'Flat fried batter cakes with syrup'},{w:'CINNAMON',c:'Spice',h:'Warm spice from tree bark'},
+  {w:'TORTILLA',c:'Mexican Food',h:'Thin flat bread used in tacos and burritos'},{w:'SANDWICH',c:'Dish',h:'Filling between two slices of bread'},
+  {w:'PEPPERONI',c:'Meat',h:'Spicy cured sausage on pizza'},
+  // Countries (6+)
+  {w:'FRANCE',c:'European Country',h:'Home of the Eiffel Tower and fine wine'},{w:'BRAZIL',c:'South American Country',h:'Largest country in South America'},
+  {w:'CANADA',c:'North American Country',h:'Directly north of the USA'},{w:'MEXICO',c:'North American Country',h:'Country just south of the USA'},
+  {w:'NORWAY',c:'Scandinavian Country',h:'Known for fjords and northern lights'},{w:'GREECE',c:'European Country',h:'Birthplace of democracy and the Olympics'},
+  {w:'SWEDEN',c:'Scandinavian Country',h:'Known for IKEA, ABBA, and Volvo'},{w:'TURKEY',c:'Country',h:'Straddles Europe and Asia, capital Ankara'},
+  {w:'RUSSIA',c:'European Country',h:'Largest country in the world by area'},{w:'POLAND',c:'European Country',h:'Central European country, capital Warsaw'},
+  {w:'ISRAEL',c:'Middle Eastern Country',h:'Country in the Holy Land'},{w:'KUWAIT',c:'Middle Eastern Country',h:'Oil-rich Gulf state'},
+  {w:'GERMANY',c:'European Country',h:'Land of Oktoberfest and the autobahn'},{w:'UKRAINE',c:'European Country',h:'Largest country entirely in Europe'},
+  {w:'HUNGARY',c:'European Country',h:'Central European country, capital Budapest'},{w:'VIETNAM',c:'Asian Country',h:'Long S-shaped country in Southeast Asia'},
+  {w:'ECUADOR',c:'South American Country',h:'Sits right on the equator'},{w:'NIGERIA',c:'African Country',h:'Most populous country in Africa'},
+  {w:'ENGLAND',c:'European Country',h:'Home of the Premier League and Big Ben'},{w:'DENMARK',c:'Scandinavian Country',h:'Birthplace of LEGO and Hans Christian Andersen'},
+  {w:'IRELAND',c:'European Country',h:'The Emerald Isle'},{w:'FINLAND',c:'Scandinavian Country',h:'Home of saunas and possibly Santa Claus'},
+  {w:'BELGIUM',c:'European Country',h:'Famous for waffles, chocolate, and fries'},{w:'ICELAND',c:'European Country',h:'Island of geysers, volcanoes, and northern lights'},
+  {w:'PORTUGAL',c:'European Country',h:'Western tip of Europe, birthplace of Fado'},{w:'THAILAND',c:'Asian Country',h:'Land of temples and Pad Thai'},
+  {w:'AUSTRALIA',c:'Oceanic Country',h:'Island continent Down Under'},{w:'ARGENTINA',c:'South American Country',h:'Home of tango, Messi, and the Pampas'},
+  // Sports (6+)
+  {w:'BOXING',c:'Combat Sport',h:'Punch your opponent wearing gloves'},{w:'HOCKEY',c:'Team Sport',h:'Played on ice or grass with a stick and puck'},
+  {w:'KARATE',c:'Martial Art',h:'Japanese striking martial art'},{w:'ROWING',c:'Water Sport',h:'Racing a boat using oars'},
+  {w:'TENNIS',c:'Racket Sport',h:'Hit a ball over a net with a racket'},{w:'SOCCER',c:'Team Sport',h:'Kick a ball into a goal — world\'s most popular sport'},
+  {w:'SKIING',c:'Winter Sport',h:'Slide down snow-covered slopes on skis'},{w:'SQUASH',c:'Racket Sport',h:'Racket sport played in an enclosed court'},
+  {w:'SPRINT',c:'Track Event',h:'Short all-out running race'},{w:'DIVING',c:'Water Sport',h:'Jump from a board into a pool with style'},
+  {w:'DISCUS',c:'Track & Field',h:'Throw a heavy disc as far as possible'},{w:'SLALOM',c:'Winter Sport',h:'Ski or canoe through a course of gates'},
+  {w:'FENCING',c:'Combat Sport',h:'Olympic sword fighting sport'},{w:'ARCHERY',c:'Target Sport',h:'Shoot arrows at a target'},
+  {w:'JAVELIN',c:'Track & Field',h:'Throw the long spear for distance'},{w:'BOBSLED',c:'Winter Sport',h:'Team sliding down an icy track'},
+  {w:'LACROSSE',c:'Team Sport',h:'Stick and net ball sport'},{w:'WRESTLING',c:'Combat Sport',h:'Grappling combat sport'},
+  {w:'TRIATHLON',c:'Endurance Sport',h:'Swim, bike, then run — in that order'},{w:'DECATHLON',c:'Track & Field',h:'Ten-event track and field competition'},
+  {w:'FOOTBALL',c:'Team Sport',h:'America\'s most watched sport'},{w:'VOLLEYBALL',c:'Team Sport',h:'Six per side, don\'t let the ball hit the floor'},
+  {w:'BASKETBALL',c:'Team Sport',h:'Score by shooting through a ten-foot hoop'},{w:'GYMNASTICS',c:'Acrobatic Sport',h:'Acrobatics on floor and apparatus'},
+  // Music Instruments (6+)
+  {w:'GUITAR',c:'String Instrument',h:'6-stringed instrument strummed or picked'},{w:'VIOLIN',c:'String Instrument',h:'Smallest bowed string in an orchestra'},
+  {w:'TRUMPET',c:'Brass Instrument',h:'Brass instrument with three valves'},{w:'UKULELE',c:'String Instrument',h:'Small 4-stringed Hawaiian guitar'},
+  {w:'TROMBONE',c:'Brass Instrument',h:'Brass instrument with a slide'},{w:'CLARINET',c:'Wind Instrument',h:'Woodwind with a single reed'},
+  {w:'SAXOPHONE',c:'Wind Instrument',h:'Reed instrument invented by Adolphe Sax'},{w:'HARMONICA',c:'Wind Instrument',h:'Small mouth harp blown and drawn'},
+  // Music Terms (6+)
+  {w:'MELODY',c:'Music Theory',h:'The main tune you hum along to'},{w:'RHYTHM',c:'Music Theory',h:'The pattern of beats in music'},
+  {w:'TREBLE',c:'Music Theory',h:'High-pitched sound or the upper clef'},{w:'CHORUS',c:'Song Structure',h:'The repeated main section of a song'},
+  {w:'BALLAD',c:'Music Genre',h:'Slow emotional storytelling song'},{w:'BRIDGE',c:'Song Structure',h:'Contrasting section between chorus and verse'},
+  {w:'JUKEBOX',c:'Music',h:'Coin-operated music machine in a diner'},{w:'CONCERT',c:'Music',h:'Live music performance for an audience'},
+  {w:'MUSICAL',c:'Theater',h:'Stage show where characters burst into song'},{w:'ACOUSTIC',c:'Music',h:'Not electric — natural instrument sound'},
+  // Nature (6+)
+  {w:'CANYON',c:'Landform',h:'Deep gorge carved by a river over millions of years'},{w:'TUNDRA',c:'Biome',h:'Frozen treeless Arctic landscape'},
+  {w:'DESERT',c:'Biome',h:'Dry land with very little rainfall'},{w:'FOREST',c:'Biome',h:'Large area densely covered in trees'},
+  {w:'GEYSER',c:'Geology',h:'Hot spring that shoots boiling water into the air'},{w:'MAGNET',c:'Physics',h:'Object that attracts iron and other metals'},
+  {w:'POLLEN',c:'Biology',h:'Fine powder plants use to fertilize each other'},{w:'FOSSIL',c:'Geology',h:'Preserved remains of ancient life in rock'},
+  {w:'FUNGUS',c:'Biology',h:'Kingdom of life including mushrooms and mold'},
+  {w:'PLASMA',c:'Physics',h:'Fourth state of matter, found in stars and lightning'},{w:'TECTONIC',c:'Geology',h:'Relating to the massive plates that make up Earth\'s crust'},
+  // Science & Tech (6+)
+  {w:'PROTON',c:'Particle Physics',h:'Positively charged particle in an atom\'s nucleus'},{w:'CARBON',c:'Chemistry',h:'Element number 6 — the basis of all life'},
+  {w:'OXYGEN',c:'Chemistry',h:'Gas we breathe, makes up 21% of air'},{w:'ENZYME',c:'Biochemistry',h:'Protein that speeds up chemical reactions'},
+  {w:'QUARTZ',c:'Mineralogy',h:'Most common mineral in Earth\'s crust'},{w:'NEURON',c:'Biology',h:'Nerve cell that carries electrical signals in the brain'},
+  {w:'NEUTRON',c:'Particle Physics',h:'Neutral particle in an atom\'s nucleus'},{w:'QUANTUM',c:'Physics',h:'Smallest discrete unit of energy'},
+  {w:'NUCLEAR',c:'Physics',h:'Relating to the atom\'s nucleus'},{w:'PROTEIN',c:'Biochemistry',h:'Large molecule that does work in living cells'},
+  {w:'ELEMENT',c:'Chemistry',h:'Pure substance made of only one type of atom'},{w:'MINERAL',c:'Geology',h:'Naturally occurring inorganic solid substance'},
+  {w:'ECLIPSE',c:'Astronomy',h:'When the moon blocks the sun\'s light'},{w:'SOLSTICE',c:'Astronomy',h:'The longest or shortest day of the year'},
+  {w:'ASTEROID',c:'Astronomy',h:'Rocky body orbiting the sun'},{w:'SUPERNOVA',c:'Astronomy',h:'A star exploding at end of its life'},
+  {w:'EXOPLANET',c:'Astronomy',h:'A planet orbiting a star outside our solar system'},
+  {w:'BROWSER',c:'Technology',h:'Chrome, Firefox, or Safari'},{w:'MALWARE',c:'Cybersecurity',h:'Software designed to damage or steal data'},
+  {w:'MONITOR',c:'Technology',h:'The screen you stare at all day'},{w:'FIREWALL',c:'Cybersecurity',h:'Security barrier between networks'},
+  {w:'KEYBOARD',c:'Technology',h:'Your primary typing input device'},{w:'DATABASE',c:'Technology',h:'Organized collection of stored data'},
+  {w:'COMPILER',c:'Programming',h:'Turns source code into machine instructions'},{w:'PHISHING',c:'Cybersecurity',h:'Fake emails designed to steal your credentials'},
+  {w:'ALGORITHM',c:'Computer Science',h:'Step-by-step process for solving a problem'},
+  // Movies (6+)
+  {w:'FROZEN',c:'Disney Film',h:'Let it go — Elsa and Anna'},{w:'MATRIX',c:'Sci-Fi Film',h:'Red pill or blue pill'},
+  {w:'SCREAM',c:'Horror Film',h:'Classic slasher with the Ghostface killer'},{w:'BATMAN',c:'DC Film',h:'Dark Knight of Gotham City'},
+  {w:'GREASE',c:'Musical Film',h:'1950s musical with Travolta and Newton-John'},{w:'AVATAR',c:'Sci-Fi Film',h:'Blue aliens on Pandora — James Cameron'},
+  {w:'TITANIC',c:'Drama Film',h:'Jack and Rose on a doomed ocean liner'},{w:'PARASITE',c:'Thriller Film',h:'Oscar-winning Korean thriller'},
+  {w:'JURASSIC',c:'Sci-Fi Film',h:'Dinosaurs escape from a theme park'},{w:'AVENGERS',c:'Marvel Film',h:'Earth\'s mightiest heroes team up'},
+  {w:'DEADPOOL',c:'Marvel Film',h:'Foul-mouthed regenerating anti-hero'},{w:'ENDGAME',c:'Marvel Film',h:'The Avengers\' final battle with Thanos'},
+  {w:'GLADIATOR',c:'Action Film',h:'Russell Crowe fights in ancient Rome'},{w:'INCEPTION',c:'Sci-Fi Film',h:'Dreams within dreams — Christopher Nolan'},
+  {w:'INTERSTELLAR',c:'Sci-Fi Film',h:'Space travel, black holes, and time dilation'},
+  // Video Games (6+)
+  {w:'ROBLOX',c:'Video Game',h:'Platform of user-made online games'},{w:'TEKKEN',c:'Fighting Game',h:'3D fighting game by Bandai Namco'},
+  {w:'FORTNITE',c:'Battle Royale',h:'Build and shoot game, 100 players drop from a bus'},{w:'POKEMON',c:'Video Game',h:'Catch and battle creatures — gotta catch \'em all'},
+  {w:'MINECRAFT',c:'Sandbox Game',h:'Block-building survival game with infinite worlds'},
+  // Artists & Icons (6+)
+  {w:'EMINEM',c:'Rap Artist',h:'Rap God from Detroit, real name Marshall Mathers'},{w:'BEYONCE',c:'Pop Artist',h:'Queen B — Grammy record holder'},
+  {w:'MOZART',c:'Classical Composer',h:'Child prodigy who wrote over 600 works'},
+];
+
+// ── State ───────────────────────────────────────────────────────────
+let currentMode = null; // 'normal' or 'hard'
+let queue, round, score, current, timerVal, timerEl, hintUsed, gameStartTime, perfectGame;
+let bestNormal = parseInt(localStorage.getItem('hs_word_normal') || 0);
+let bestHard   = parseInt(localStorage.getItem('hs_word_hard') || 0);
+
+const TIMER_NORMAL = 20;
+const TIMER_HARD   = 30;
+
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function scramble(w){let s;do{s=shuffle(w.split('')).join('')}while(s===w);return s;}
+function formatTime(secs){const m=Math.floor(secs/60),s=secs%60;return`${m}:${String(s).padStart(2,'0')}`;}
+
+function lbKey(){return currentMode==='hard'?'word-scramble-hard':'word-scramble';}
+function lsKey(){return currentMode==='hard'?'hs_word_hard':'hs_word_normal';}
+function getBest(){return currentMode==='hard'?bestHard:bestNormal;}
+function setBest(v){if(currentMode==='hard'){bestHard=v;localStorage.setItem('hs_word_hard',v);}else{bestNormal=v;localStorage.setItem('hs_word_normal',v);}}
+
+// ── Auth ────────────────────────────────────────────────────────────
+GS.onAuth(async u => {
+  if (!u) return;
+  const [sn, sh] = await Promise.all([GS.getScore('word-scramble'), GS.getScore('word-scramble-hard')]);
+  if (sn && sn.bestScore > bestNormal) { bestNormal = sn.bestScore; localStorage.setItem('hs_word_normal', bestNormal); }
+  if (sh && sh.bestScore > bestHard)   { bestHard = sh.bestScore;   localStorage.setItem('hs_word_hard', bestHard); }
+  if (currentMode) document.getElementById('best').textContent = getBest();
+});
+
+// ── Mode selection ──────────────────────────────────────────────────
+document.getElementById('normalCard').addEventListener('click', () => selectMode('normal'));
+document.getElementById('hardCard').addEventListener('click',   () => selectMode('hard'));
+
+function selectMode(mode) {
+  currentMode = mode;
+  document.getElementById('modeScreen').style.display = 'none';
+  const ga = document.getElementById('gameArea');
+  ga.style.display = 'flex';
+  const pill = document.getElementById('modePill');
+  if (mode === 'hard') {
+    pill.textContent = 'HARD';
+    pill.className = 'mode-pill hard';
+    document.getElementById('submitBtn').className = 'btn hard-primary';
+  } else {
+    pill.textContent = 'NORMAL';
+    pill.className = 'mode-pill normal';
+    document.getElementById('submitBtn').className = 'btn primary';
+  }
+  init();
+}
+
+// ── Game logic ──────────────────────────────────────────────────────
+function init() {
+  const pool = currentMode === 'hard' ? hardWords : normalWords;
+  queue = shuffle(pool).slice(0, 10);
+  round = 0; score = 0; gameStartTime = null; perfectGame = true;
+  document.getElementById('score').textContent = 0;
+  document.getElementById('best').textContent = getBest();
+  nextRound();
+}
+
+function nextRound() {
+  if (round >= 10) { endGame(); return; }
+  if (round === 0) gameStartTime = Date.now();
+  hintUsed = false;
+  current = queue[round];
+  document.getElementById('round').textContent = round + 1;
+  document.getElementById('cat').textContent = current.c;
+  const scrambled = document.getElementById('scrambled');
+  scrambled.textContent = scramble(current.w);
+  scrambled.className = 'scrambled ' + (current.w.length >= 9 ? 'long' : 'short');
+  document.getElementById('hint').textContent = `${current.w.length} letters`;
+  document.getElementById('result').textContent = '';
+  const ans = document.getElementById('ans');
+  ans.value = ''; ans.className = ''; ans.focus();
+  renderDots();
+  startTimer();
+}
+
+function renderDots() {
+  const isHard = currentMode === 'hard';
+  document.getElementById('dots').innerHTML = queue.map((_, i) => {
+    const cls = i < round ? 'dot done' : i === round ? ('dot current' + (isHard ? ' hard' : '')) : 'dot';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+}
+
+function startTimer() {
+  clearInterval(timerEl);
+  const duration = currentMode === 'hard' ? TIMER_HARD : TIMER_NORMAL;
+  timerVal = duration;
+  document.getElementById('tbar').style.background = currentMode === 'hard' ? 'var(--orange)' : 'var(--accent)';
+  const update = () => {
+    timerVal -= .2;
+    const pct = Math.max(0, timerVal / duration * 100);
+    document.getElementById('tbar').style.width = pct + '%';
+    if (pct < 30) document.getElementById('tbar').style.background = 'var(--red)';
+    if (timerVal <= 0) { clearInterval(timerEl); timeUp(); }
+  };
+  timerEl = setInterval(update, 200);
+}
+
+function timeUp() {
+  perfectGame = false;
+  document.getElementById('result').textContent = '⏰ ' + current.w;
+  document.getElementById('result').style.color = 'var(--red)';
+  document.getElementById('ans').classList.add('wrong');
+  round++;
+  setTimeout(nextRound, 1400);
+}
+
+function submit() {
+  clearInterval(timerEl);
+  const val = document.getElementById('ans').value.trim().toUpperCase();
+  if (val === current.w) {
+    const pts = hintUsed ? 5 : 10;
+    score += pts;
+    document.getElementById('score').textContent = score;
+    document.getElementById('result').textContent = `✅ +${pts} pts`;
+    document.getElementById('result').style.color = 'var(--green)';
+    document.getElementById('ans').classList.add('correct');
+  } else {
+    perfectGame = false;
+    document.getElementById('result').textContent = '❌ Answer: ' + current.w;
+    document.getElementById('result').style.color = 'var(--red)';
+    document.getElementById('ans').classList.add('wrong');
+  }
+  round++;
+  setTimeout(nextRound, 1400);
+}
+
+function showHint() {
+  hintUsed = true;
+  document.getElementById('hint').textContent = '💡 ' + current.h;
+}
+
+function endGame() {
+  clearInterval(timerEl);
+  const best = getBest();
+  if (score > best) setBest(score);
+  GS.saveScore(lbKey(), score);
+  const gameTime = gameStartTime ? Math.floor((Date.now() - gameStartTime) / 1000) : 0;
+  // Leaderboard: requires 100/100 (score===100 already implies no hints and no misses)
+  const canLB = score === 100 && perfectGame;
+  if (canLB && GS.user) GS.upsertLeaderboard(lbKey(), gameTime, true);
+  const modeLabel = currentMode === 'hard' ? 'Hard' : 'Normal';
+  const primaryCls = currentMode === 'hard' ? 'btn hard-primary' : 'btn primary';
+  let msg;
+  if (canLB)        msg = `Perfect! Time: ${formatTime(gameTime)} — submitted to leaderboard.`;
+  else if (score === 100) msg = `100/100 but hints used — no leaderboard entry.`;
+  else              msg = `Score ${score}/100 — all correct required for leaderboard.`;
+
+  document.getElementById('gameArea').innerHTML = `
+    <div style="font-size:3rem">🏆</div>
+    <h2 style="font-size:1.5rem">Game Over!</h2>
+    <p style="color:var(--muted)">Mode: <strong style="color:${currentMode==='hard'?'var(--orange)':'var(--accent)'}">${modeLabel}</strong> &nbsp; Score: <strong style="color:var(--accent)">${score}/100</strong></p>
+    <p style="font-size:.78rem;color:var(--muted);text-align:center">${msg}</p>
+    <div class="row" style="margin-top:.5rem">
+      <button class="btn secondary" onclick="openLb('${currentMode}')">🏆 LB</button>
+      <button class="${primaryCls}" onclick="restartSameMode()">Play Again</button>
+    </div>
+    <button class="btn secondary" style="width:100%;margin-top:.4rem" onclick="changeMode()">Change Mode</button>`;
+}
+
+window.submit = submit;
+window.showHint = showHint;
+window.openLb = openLb;
+window.restartSameMode = function() {
+  document.getElementById('gameArea').innerHTML = `
+    <div class="meta">Round: <span id="round">1</span>/10 &nbsp; Score: <span id="score">0</span> &nbsp; Best: <span id="best">0</span> &nbsp; <span class="mode-pill ${currentMode}" id="modePill">${currentMode.toUpperCase()}</span></div>
+    <div class="progress" id="dots"></div>
+    <div class="timer-bar"><div class="timer-fill" id="tbar" style="width:100%"></div></div>
+    <div class="category" id="cat"></div>
+    <div class="scrambled short" id="scrambled"></div>
+    <div class="hint-text" id="hint"></div>
+    <input type="text" id="ans" placeholder="Type answer…" autocomplete="off" autocorrect="off" spellcheck="false"/>
+    <div class="result" id="result"></div>
+    <div class="row">
+      <button class="btn secondary" onclick="showHint()">💡 Hint</button>
+      <button class="${currentMode==='hard'?'btn hard-primary':'btn primary'}" id="submitBtn" onclick="submit()">Check ↵</button>
+    </div>`;
+  init();
+};
+window.changeMode = function() {
+  document.getElementById('gameArea').style.display = 'none';
+  document.getElementById('modeScreen').style.display = 'flex';
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('gameArea').style.display !== 'none') submit();
+});
+
+// ── Leaderboard ─────────────────────────────────────────────────────
+let lbCurrentTab = 'normal';
+
+document.getElementById('tabNormal').addEventListener('click', () => openLb('normal'));
+document.getElementById('tabHard').addEventListener('click',   () => openLb('hard'));
+
+async function openLb(tab) {
+  tab = tab || lbCurrentTab;
+  lbCurrentTab = tab;
+  document.getElementById('lbWrap').classList.add('open');
+
+  // Update tabs
+  const tn = document.getElementById('tabNormal');
+  const th = document.getElementById('tabHard');
+  tn.className = 'lb-tab' + (tab === 'normal' ? ' active normal' : '');
+  th.className = 'lb-tab' + (tab === 'hard'   ? ' active hard'   : '');
+
+  const gameId = tab === 'hard' ? 'word-scramble-hard' : 'word-scramble';
+  const list = document.getElementById('lbList');
+  list.innerHTML = '<div class="lb-empty">Loading…</div>';
+  try {
+    const [entries, myEntry] = await Promise.all([
+      GS.getLeaderboard(gameId, 10, true),
+      GS.getUserLeaderboardEntry(gameId)
+    ]);
+    if (!entries.length) { list.innerHTML = '<div class="lb-empty">No entries yet — be the first!</div>'; return; }
+    const medals = ['🥇','🥈','🥉'];
+    const isInTop = myEntry && entries.some(e => e.id === myEntry.id);
+    let html = entries.map((e, i) => {
+      const isSelf = myEntry && e.id === myEntry.id;
+      return `<div class="lb-entry${isSelf ? (' lb-self' + (tab==='hard'?' hard':'')) : ''}">
+        <span class="lb-rank">${medals[i] || '#'+(i+1)}</span>
+        <span class="lb-name">${e.displayName || 'Anonymous'}</span>
+        <span class="lb-score ${tab}">${formatTime(e.score)}</span>
+        <span class="lb-date">${e.date || ''}</span>
+      </div>`;
+    }).join('');
+    if (myEntry && !isInTop) {
+      html += `<div class="lb-entry lb-self${tab==='hard'?' hard':''}">
+        <span class="lb-rank">—</span>
+        <span class="lb-name">${myEntry.displayName || 'Anonymous'} (you)</span>
+        <span class="lb-score ${tab}">${formatTime(myEntry.score)}</span>
+        <span class="lb-date">${myEntry.date || ''}</span>
+      </div>`;
+    }
+    list.innerHTML = html;
+  } catch { list.innerHTML = '<div class="lb-empty">Couldn\'t load leaderboard</div>'; }
+}
+
+document.getElementById('lbBtn').addEventListener('click', () => openLb(currentMode || 'normal'));
+document.getElementById('lbClose').addEventListener('click', () => document.getElementById('lbWrap').classList.remove('open'));
+document.getElementById('lbWrap').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); });
+</script>
+</body>
+</html>

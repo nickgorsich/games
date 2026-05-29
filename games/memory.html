@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Memory Match</title>
+<style>
+  :root{--bg:#0f0f0f;--surface:#1a1a1a;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#bf5af2}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  .topbar{width:100%;display:flex;align-items:center;padding:.8rem 1rem;border-bottom:1px solid var(--border);background:var(--surface);gap:1rem}
+  .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--text)}
+  h1{font-size:1rem;font-weight:700;flex:1}
+  .stats{display:flex;gap:1.2rem;font-size:.85rem;color:var(--muted);margin:1rem}
+  .stats span{color:var(--text);font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(380px,96vw);margin:0 auto 1rem;perspective:600px}
+  @media(max-width:340px){.grid{grid-template-columns:repeat(3,1fr)}}
+  .card{aspect-ratio:1;position:relative;cursor:pointer;transform-style:preserve-3d;transition:transform .35s}
+  .card.flipped,.card.matched{transform:rotateY(180deg)}
+  .card.matched .back-face{border-color:var(--accent);background:#2a1a3a}
+  .front,.back-face{position:absolute;inset:0;border-radius:12px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;font-size:2rem;border:1px solid var(--border)}
+  .front{background:var(--surface);background-image:linear-gradient(135deg,#2a2a2a,#1a1a1a)}
+  .front::after{content:'?';font-size:1.4rem;color:var(--muted)}
+  .back-face{background:#1e1e2e;transform:rotateY(180deg);border-color:var(--border)}
+  .win-screen{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;display:none}
+  .win-screen h2{font-size:2rem}
+  .win-screen p{color:var(--muted)}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:.55rem 1.3rem;font-size:.9rem;font-weight:700;cursor:pointer;margin:.25rem}
+  .btn:hover{filter:brightness(1.1)}
+  .lb-wrap{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+  .lb-wrap.open{opacity:1;pointer-events:all}
+  .lb-modal{background:#111;border:1px solid #2e2e2e;border-radius:8px;padding:1.5rem;width:90%;max-width:440px;max-height:80vh;overflow-y:auto;position:relative}
+  .lb-modal h2{font-size:1.05rem;font-weight:700;margin-bottom:1rem}
+  .lb-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:#666;font-size:1.1rem;cursor:pointer}
+  .lb-entry{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid #1e1e1e;font-size:.82rem}
+  .lb-rank{width:22px;color:#555;font-weight:700;font-family:monospace}
+  .lb-name{flex:1;color:#d0d0d0}
+  .lb-score{color:var(--accent);font-weight:700;font-family:monospace}
+  .lb-date{color:#444;font-size:.72rem;margin-left:.3rem}
+  .lb-empty{color:#555;text-align:center;padding:1.5rem;font-size:.85rem}
+  .lb-self{background:rgba(191,90,242,.08);border-radius:4px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back" href="../index.html">← Back</a>
+  <h1>🃏 Memory Match</h1>
+  <button class="btn" id="lbBtn" style="font-size:.78rem;padding:.3rem .8rem">🏆 LB</button>
+</div>
+<div class="stats">Moves: <span id="moves">0</span> &nbsp; Time: <span id="timer">0s</span> &nbsp; Best: <span id="best">—</span></div>
+<div class="grid" id="grid"></div>
+<button class="btn" onclick="init()">New Game</button>
+<div class="win-screen" id="win">
+  <div style="font-size:3rem">🎉</div>
+  <h2>You Win!</h2>
+  <p id="winMsg"></p>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center">
+    <button class="btn" onclick="init();document.getElementById('win').style.display='none'">Play Again</button>
+    <button class="btn" id="winLbBtn" style="background:#1a1a1a;border:1px solid #2e2e2e">🏆 LB</button>
+  </div>
+</div>
+<div class="lb-wrap" id="lbWrap">
+  <div class="lb-modal">
+    <button class="lb-close" id="lbClose">✕</button>
+    <h2>🏆 Memory Match — Leaderboard</h2>
+    <p style="font-size:.75rem;color:#555;margin-bottom:.8rem">Fastest completion times</p>
+    <div id="lbList"><div class="lb-empty">Loading…</div></div>
+  </div>
+</div>
+<script type="module">
+import GS from '../firebase-scores.js';
+const emojis=['🐶','🐱','🦊','🐻','🦁','🐯','🐸','🦋','🌈','🍕','🍦','⭐','🚀','🎸','🎯','🏆'];
+let first=null,locked=false,moves=0,matched=0,start=null,timerEl,best=parseInt(localStorage.getItem('hs_memory')||0)||null;
+document.getElementById('best').textContent=best?best+'s':'—';
+GS.onAuth(async u=>{if(u){const s=await GS.getScore('memory');if(s&&(!best||s.bestScore<best)){best=s.bestScore;document.getElementById('best').textContent=best+'s';}}});
+
+function shuffle(a){return a.sort(()=>Math.random()-.5)}
+function init(){
+  clearInterval(timerEl);moves=0;matched=0;first=null;locked=false;start=null;
+  document.getElementById('moves').textContent=0;
+  document.getElementById('timer').textContent='0s';
+  const picked=shuffle([...emojis]).slice(0,8);
+  const pairs=shuffle([...picked,...picked]);
+  const grid=document.getElementById('grid');
+  grid.innerHTML=pairs.map((e,i)=>`<div class="card" data-i="${i}" data-e="${e}"><div class="front"></div><div class="back-face">${e}</div></div>`).join('');
+  grid.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>flip(c)));
+}
+function flip(card){
+  if(locked||card.classList.contains('flipped')||card.classList.contains('matched'))return;
+  if(!start){start=Date.now();timerEl=setInterval(()=>document.getElementById('timer').textContent=Math.floor((Date.now()-start)/1000)+'s',500);}
+  card.classList.add('flipped');
+  if(!first){first=card;return;}
+  moves++;
+  document.getElementById('moves').textContent=moves;
+  if(first.dataset.e===card.dataset.e){
+    first.classList.add('matched');card.classList.add('matched');
+    first=null;matched+=2;
+    if(matched===16)setTimeout(winGame,300);
+  } else {
+    locked=true;
+    setTimeout(()=>{first.classList.remove('flipped');card.classList.remove('flipped');first=null;locked=false;},800);
+  }
+}
+function winGame(){
+  clearInterval(timerEl);
+  const t=Math.floor((Date.now()-start)/1000);
+  if(!best||t<best){best=t;localStorage.setItem('hs_memory',t);document.getElementById('best').textContent=t+'s';}
+  GS.saveScore('memory',t,true);
+  if(GS.user)GS.upsertLeaderboard('memory',t,true);
+  document.getElementById('winMsg').textContent=`${moves} moves · ${t} seconds`;
+  document.getElementById('win').style.display='flex';
+}
+window.init=init;
+init();
+
+function formatTime(secs){const m=Math.floor(secs/60),s=secs%60;return`${m}:${String(s).padStart(2,'0')}`;}
+async function openLb(){
+  document.getElementById('lbWrap').classList.add('open');
+  const list=document.getElementById('lbList');
+  list.innerHTML='<div class="lb-empty">Loading…</div>';
+  try{
+    const[entries,myEntry]=await Promise.all([GS.getLeaderboard('memory',10,true),GS.getUserLeaderboardEntry('memory')]);
+    if(!entries.length){list.innerHTML='<div class="lb-empty">No entries yet — be the first!</div>';return;}
+    const medals=['🥇','🥈','🥉'];
+    const isInTop=myEntry&&entries.some(e=>e.id===myEntry.id);
+    let html=entries.map((e,i)=>{
+      const isSelf=myEntry&&e.id===myEntry.id;
+      return`<div class="lb-entry${isSelf?' lb-self':''}"><span class="lb-rank">${medals[i]||'#'+(i+1)}</span><span class="lb-name">${e.displayName||'Anonymous'}</span><span class="lb-score">${formatTime(e.score)}</span><span class="lb-date">${e.date||''}</span></div>`;
+    }).join('');
+    if(myEntry&&!isInTop)html+=`<div class="lb-entry lb-self"><span class="lb-rank">—</span><span class="lb-name">${myEntry.displayName||'Anonymous'} (you)</span><span class="lb-score">${formatTime(myEntry.score)}</span><span class="lb-date">${myEntry.date||''}</span></div>`;
+    list.innerHTML=html;
+  }catch{list.innerHTML='<div class="lb-empty">Couldn\'t load leaderboard</div>';}
+}
+document.getElementById('lbBtn').addEventListener('click',openLb);
+document.getElementById('winLbBtn').addEventListener('click',()=>{document.getElementById('win').style.display='none';openLb();});
+document.getElementById('lbClose').addEventListener('click',()=>document.getElementById('lbWrap').classList.remove('open'));
+document.getElementById('lbWrap').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('open');});
+</script>
+</body>
+</html>

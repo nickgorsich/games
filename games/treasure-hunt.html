@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>🗺️ Treasure Hunt</title>
+<style>
+:root{--surface:#0a0a0a;--border:#1e1e1e;--text:#c8ffc8;--muted:#3a6a3a;--accent:#ff6b35;--radius:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:.75rem;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  transition:background 1.2s ease;
+}
+/* Location backgrounds */
+body.loc-beach    {background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url('../assets/bg-beach.jpg');background-size:cover;background-position:center bottom}
+body.loc-fields   {background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url('../assets/bg-fields.jpg');background-size:cover;background-position:center bottom}
+body.loc-town     {background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url('../assets/bg-town.jpg');background-size:cover;background-position:center bottom}
+body.loc-forest   {background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url('../assets/bg-forest.jpg');background-size:cover;background-position:center bottom}
+body.loc-mountains{background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url('../assets/bg-mountain.jpg');background-size:cover;background-position:center bottom}
+
+/* ── Outer wrapper ── */
+.wrapper{width:100%;max-width:720px;display:flex;flex-direction:column;align-items:center;gap:.6rem}
+
+/* ── Top bar ── */
+.topbar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.back-btn{background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.8);padding:.35rem .85rem;border-radius:8px;cursor:pointer;font-size:.78rem;text-decoration:none;backdrop-filter:blur(4px)}
+.back-btn:hover{background:rgba(0,0,0,.6)}
+.loc-badge{font-size:.95rem;font-weight:700;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6);display:flex;align-items:center;gap:.4rem}
+.timer-disp{font-family:monospace;font-size:.85rem;color:rgba(255,255,255,.7);background:rgba(0,0,0,.3);padding:.25rem .6rem;border-radius:6px}
+.topbar-right{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tbtn{background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.85);padding:.3rem .7rem;border-radius:7px;cursor:pointer;font-size:.75rem;font-weight:600;backdrop-filter:blur(4px);min-height:40px}
+.tbtn:hover{background:rgba(0,0,0,.65)}
+.tbtn.danger{border-color:rgba(255,59,48,.5);color:#ff5f54}
+
+/* ── Terminal ── */
+.terminal{
+  width:100%;
+  background:#080808;
+  border:1px solid #1e1e1e;
+  border-radius:var(--radius);
+  overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.7);
+}
+.term-titlebar{
+  background:#161616;border-bottom:1px solid #1e1e1e;
+  padding:.45rem 1rem;display:flex;align-items:center;gap:.5rem
+}
+.dot{width:11px;height:11px;border-radius:50%}
+.dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+.term-title{flex:1;text-align:center;font-size:.72rem;color:#444;font-family:monospace}
+
+.term-output{
+  height:320px;overflow-y:auto;padding:.9rem 1rem;
+  font-family:'Courier New',Courier,monospace;font-size:.95rem;font-weight:600;line-height:1.7;color:#c8ffc8;
+  scroll-behavior:smooth;
+}
+.term-output .ln{margin-bottom:.1rem}
+.term-output .ln.sys  {color:#2d5c2d}
+.term-output .ln.info {color:#64d2ff}
+.term-output .ln.warn {color:#ffd60a}
+.term-output .ln.danger{color:#ff3b30}
+.term-output .ln.success{color:#30d158;font-weight:700}
+.term-output .ln.bold {color:#fff;font-weight:600}
+.term-output .ln.dim  {color:#2a4a2a}
+
+.term-cmds{
+  padding:.5rem .9rem;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;
+  border-top:1px solid #141414;border-bottom:1px solid #141414;min-height:38px;
+}
+.cmd-hint-label{font-family:monospace;font-size:.7rem;color:#2d5c2d;margin-right:.2rem;user-select:none}
+.cmd-tag{
+  font-family:monospace;font-size:.78rem;color:#4a8a4a;
+  padding:.15rem .45rem;border:1px solid #1e3a1e;border-radius:4px;
+  user-select:none;pointer-events:none;
+}
+.cmd-tag.primary{color:#30d158;border-color:#1c4a28}
+.cmd-tag.back{color:#2a4a2a;border-color:#1a2a1a}
+
+.term-input-row{display:flex;align-items:center;padding:.5rem .9rem;gap:.5rem}
+.term-prompt{font-family:monospace;color:#30d158;font-size:.85rem;user-select:none}
+.term-input{
+  flex:1;background:transparent;border:none;outline:none;
+  color:#c8ffc8;font-family:monospace;font-size:.85rem;caret-color:#30d158;
+}
+.term-input::placeholder{color:#1e3a1e}
+.term-go{background:#111;border:1px solid #2a2a2a;color:#4a8a4a;padding:.25rem .55rem;border-radius:5px;cursor:pointer;font-size:.78rem;min-height:40px;min-width:40px}
+.term-go:hover{border-color:#30d158;color:#30d158}
+
+/* ── Hotbar ── */
+.hotbar{
+  width:100%;
+  background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);
+  border-radius:10px;padding:.55rem .85rem;backdrop-filter:blur(6px);
+  display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;
+}
+.hb-section{display:flex;align-items:center;gap:.4rem}
+.hb-divider{width:1px;height:28px;background:rgba(255,255,255,.12)}
+.hb-label{font-size:.6rem;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.06em;margin-right:.1rem}
+.hearts{display:flex;gap:2px}
+.heart{font-size:1rem;line-height:1;transition:opacity .3s}
+.heart.empty{opacity:.2;filter:grayscale(1)}
+.item-slots{display:flex;gap:.3rem}
+.slot{
+  width:36px;height:36px;
+  background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.1);
+  border-radius:6px;display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;position:relative;transition:border-color .3s;
+}
+.slot.filled{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.05)}
+.slot-tip{
+  position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);
+  font-size:.55rem;color:rgba(255,255,255,.5);white-space:nowrap;pointer-events:none;display:none;
+}
+.slot:hover .slot-tip{display:block}
+.money{font-family:monospace;font-size:.95rem;color:#ffd60a;font-weight:700;letter-spacing:.02em}
+
+/* ── Win overlay ── */
+.overlay{
+  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:200;opacity:0;pointer-events:none;transition:opacity .5s;padding:1rem;text-align:center;
+}
+.overlay.open{opacity:1;pointer-events:all}
+.overlay.win-ov{background:radial-gradient(ellipse at center,rgba(255,215,0,.18) 0%,rgba(0,0,0,.92) 70%)}
+.overlay.dead-ov{background:rgba(80,0,0,.88)}
+.overlay h1{font-size:2.8rem;margin-bottom:.5rem}
+.overlay .sub{color:#aaa;font-size:1rem;margin-bottom:.4rem}
+.overlay .time-disp{font-size:1.6rem;font-family:monospace;color:#fff;margin-bottom:1.5rem}
+.ov-btn{background:#1e1e1e;border:1px solid #333;color:#f0f0f0;padding:.65rem 1.6rem;border-radius:10px;font-size:.95rem;font-weight:700;cursor:pointer;margin:.25rem}
+.ov-btn:hover{background:#2a2a2a}
+.ov-btn.accent{background:linear-gradient(135deg,#ff6b35,#ff3b30);border:none;color:#fff}
+
+/* ── Leaderboard modal ── */
+.lb-modal-wrap{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+.lb-modal-wrap.open{opacity:1;pointer-events:all}
+.lb-modal{background:#111;border:1px solid #2a2a2a;border-radius:var(--radius);padding:1.5rem;width:90%;max-width:440px;max-height:80vh;overflow-y:auto;position:relative}
+.lb-modal h2{font-size:1.1rem;font-weight:700;color:#fff;margin-bottom:1rem}
+.lb-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:#555;font-size:1.1rem;cursor:pointer}
+.lb-entry{display:flex;align-items:center;gap:.75rem;padding:.45rem 0;border-bottom:1px solid #1a1a1a;font-family:monospace;font-size:.82rem}
+.lb-rank{width:22px;color:#555;font-weight:700}
+.lb-rank.gold{color:#ffd60a}
+.lb-rank.silver{color:#aaa}
+.lb-rank.bronze{color:#cd7f32}
+.lb-name{flex:1;color:#d0d0d0}
+.lb-time{color:#ffd60a;font-weight:700}
+.lb-date{color:#444;font-size:.72rem;margin-left:.3rem}
+.lb-empty{color:#444;text-align:center;padding:1.5rem;font-size:.85rem}
+.lb-self{background:rgba(255,107,53,.1);border-radius:4px}
+.lb-submit{width:100%;margin-top:1rem;padding:.55rem;border-radius:8px;background:linear-gradient(135deg,#ff6b35,#ff3b30);border:none;color:#fff;font-weight:700;cursor:pointer;font-size:.88rem}
+.lb-submit:hover{filter:brightness(1.1)}
+.lb-note{color:#444;font-size:.75rem;text-align:center;margin-top:.5rem}
+
+/* ── Help drawer ── */
+.help-wrap{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+.help-wrap.open{opacity:1;pointer-events:all}
+.help-drawer{background:#111;border:1px solid #2a2a2a;border-radius:var(--radius) var(--radius) 0 0;padding:1.2rem;width:100%;max-width:720px}
+.help-drawer h3{color:#fff;font-size:.95rem;margin-bottom:.8rem}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.4rem}
+.help-item{background:#1a1a1a;border:1px solid #222;border-radius:6px;padding:.4rem .7rem;font-size:.78rem}
+.help-cmd{color:#30d158;font-family:monospace;font-weight:700}
+.help-desc{color:#555;margin-top:.1rem;font-size:.72rem}
+.help-close{width:100%;margin-top:.8rem;background:none;border:1px solid #333;color:#666;padding:.4rem;border-radius:7px;cursor:pointer}
+</style>
+</head>
+<body class="loc-town">
+
+<div class="wrapper">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <a href="../index.html" class="back-btn">← ChudLand</a>
+    <div class="loc-badge" id="locBadge">🏘️ Town</div>
+    <div class="timer-disp" id="timerDisp">0:00</div>
+    <div class="topbar-right">
+      <button class="tbtn" id="lbBtn">🏆 LB</button>
+      <button class="tbtn" id="helpBtn">❓ Help</button>
+      <button class="tbtn" id="restartBtn">🔄 Restart</button>
+      <button class="tbtn danger" id="quitBtn">✕ Quit</button>
+    </div>
+  </div>
+
+  <!-- Terminal -->
+  <div class="terminal">
+    <div class="term-titlebar">
+      <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+      <div class="term-title">TREASURE HUNT v2.0</div>
+    </div>
+    <div class="term-output" id="output"></div>
+    <div class="term-cmds" id="cmdArea"></div>
+    <div class="term-input-row">
+      <span class="term-prompt">→</span>
+      <input class="term-input" id="termInput" type="text" placeholder="type a command…" autocomplete="off" autocorrect="off" spellcheck="false"/>
+      <button class="term-go" id="termGo">↵</button>
+    </div>
+  </div>
+
+  <!-- Hotbar -->
+  <div class="hotbar">
+    <div class="hb-section">
+      <span class="hb-label">HP</span>
+      <div class="hearts" id="hearts"></div>
+    </div>
+    <div class="hb-divider"></div>
+    <div class="hb-section">
+      <span class="hb-label">Inventory</span>
+      <div class="item-slots" id="slots"></div>
+    </div>
+    <div class="hb-divider"></div>
+    <div class="hb-section">
+      <span class="hb-label">$</span>
+      <div class="money" id="moneyDisp">0</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Win overlay -->
+<div class="overlay win-ov" id="winOv">
+  <div style="font-size:3.5rem;margin-bottom:.5rem">🏆</div>
+  <h1 style="color:#ffd60a;text-shadow:0 0 30px #ffd60a">YOU WON!</h1>
+  <div class="sub">You found the treasure</div>
+  <div class="time-disp" id="winTime">0:00</div>
+  <div style="display:flex;gap:.5rem;margin-bottom:1rem">
+    <button class="ov-btn accent" id="winSubmitBtn">Submit Score</button>
+    <button class="ov-btn" id="winLbBtn">🏆 Leaderboard</button>
+    <button class="ov-btn" id="winRestartBtn">Play Again</button>
+  </div>
+  <div id="winAuthNote" style="color:#555;font-size:.78rem"></div>
+</div>
+
+<!-- Dead overlay -->
+<div class="overlay dead-ov" id="deadOv">
+  <div style="font-size:3rem;margin-bottom:.5rem">💀</div>
+  <h1 style="color:#ff3b30">YOU DIED</h1>
+  <div class="sub" id="deadTime"></div>
+  <button class="ov-btn accent" id="deadRestartBtn" style="margin-top:1rem">Try Again</button>
+</div>
+
+<!-- Leaderboard modal -->
+<div class="lb-modal-wrap" id="lbWrap">
+  <div class="lb-modal">
+    <button class="lb-close" id="lbClose">✕</button>
+    <h2>🏆 Leaderboard — Best Times</h2>
+    <div id="lbList"><div class="lb-empty">Loading…</div></div>
+    <div class="lb-note" id="lbNote"></div>
+  </div>
+</div>
+
+<!-- Help drawer -->
+<div class="help-wrap" id="helpWrap">
+  <div class="help-drawer">
+    <h3>Available Commands</h3>
+    <div class="help-grid" id="helpGrid"></div>
+    <button class="help-close" id="helpClose">Close</button>
+  </div>
+</div>
+
+<script type="module">
+import GS from '../firebase-scores.js';
+
+// ─────────────────────────────────────────────
+// Game State
+// ─────────────────────────────────────────────
+const LOCATIONS = ['Beach','Fields','Town','Forest','Mountains'];
+const LOC_ICONS = ['🏖️','🌾','🏘️','🌲','⛰️'];
+const LOC_CLASS = ['loc-beach','loc-fields','loc-town','loc-forest','loc-mountains'];
+
+const ITEMS = [
+  {id:'knife',     icon:'🔪', label:'Knife'},
+  {id:'shovel',    icon:'🪛', label:'Shovel'},
+  {id:'map',       icon:'🗺️', label:'Map'},
+  {id:'binoculars',icon:'🔭', label:'Binoculars'},
+  {id:'key',       icon:'🗝️', label:'Key'},
+];
+
+let state = {
+  location: 2,   // start at Town
+  player: { items: [], money: 0, hp: 100 },
+  started: false,
+  startTime: null,
+  won: false,
+  dead: false,
+};
+
+let timerInterval = null;
+let currentCmds = [];   // [{label, cmd}]
+
+// ─────────────────────────────────────────────
+// Terminal output
+// ─────────────────────────────────────────────
+const out = document.getElementById('output');
+
+function print(text, type='') {
+  const div = document.createElement('div');
+  div.className = 'ln' + (type ? ' ' + type : '');
+  div.textContent = text;
+  out.appendChild(div);
+  out.scrollTop = out.scrollHeight;
+}
+function printBlank() { print(''); }
+function printSep() { print('─────────────────────────────────────', 'dim'); }
+
+// ─────────────────────────────────────────────
+// Hotbar
+// ─────────────────────────────────────────────
+function updateHotbar() {
+  // Hearts (10 max, each = 10 HP)
+  const heartsEl = document.getElementById('hearts');
+  heartsEl.innerHTML = '';
+  const totalHearts = 10;
+  const filledHearts = Math.max(0, Math.ceil(state.player.hp / 10));
+  for (let i = 0; i < totalHearts; i++) {
+    const h = document.createElement('span');
+    h.className = 'heart' + (i < filledHearts ? '' : ' empty');
+    h.textContent = '❤️';
+    heartsEl.appendChild(h);
+  }
+  // Item slots
+  const slotsEl = document.getElementById('slots');
+  slotsEl.innerHTML = '';
+  ITEMS.forEach(item => {
+    const has = state.player.items.includes(item.id);
+    const slot = document.createElement('div');
+    slot.className = 'slot' + (has ? ' filled' : '');
+    slot.textContent = has ? item.icon : '';
+    slot.title = item.label;
+    const tip = document.createElement('span');
+    tip.className = 'slot-tip';
+    tip.textContent = item.label;
+    slot.appendChild(tip);
+    slotsEl.appendChild(slot);
+  });
+  // Money
+  document.getElementById('moneyDisp').textContent = '$' + state.player.money;
+}
+
+// ─────────────────────────────────────────────
+// Location badge + background
+// ─────────────────────────────────────────────
+function updateLocation() {
+  const loc = state.location;
+  document.getElementById('locBadge').textContent = LOC_ICONS[loc] + ' ' + LOCATIONS[loc];
+  document.body.className = LOC_CLASS[loc];
+}
+
+// ─────────────────────────────────────────────
+// Timer
+// ─────────────────────────────────────────────
+function startTimer() {
+  state.startTime = Date.now();
+  timerInterval = setInterval(updateTimerDisplay, 500);
+}
+function updateTimerDisplay() {
+  const secs = Math.floor((Date.now() - (state.startTime || Date.now())) / 1000);
+  const m = Math.floor(secs/60), s = secs%60;
+  document.getElementById('timerDisp').textContent = `${m}:${String(s).padStart(2,'0')}`;
+}
+function getElapsedSecs() {
+  return Math.floor((Date.now() - state.startTime) / 1000);
+}
+function formatTime(secs) {
+  const m = Math.floor(secs/60), s = secs%60;
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+// ─────────────────────────────────────────────
+// Commands
+// ─────────────────────────────────────────────
+function setCommands(cmds) {
+  currentCmds = cmds;
+  const area = document.getElementById('cmdArea');
+  area.innerHTML = '';
+  if (cmds.length) {
+    const lbl = document.createElement('span');
+    lbl.className = 'cmd-hint-label';
+    lbl.textContent = 'type:';
+    area.appendChild(lbl);
+    cmds.forEach(c => {
+      const key = c.cmd || c.label.toLowerCase();
+      const tag = document.createElement('span');
+      tag.className = 'cmd-tag' + (c.primary ? ' primary' : '') + (c.back ? ' back' : '');
+      tag.textContent = key;
+      area.appendChild(tag);
+    });
+  }
+  updateHelp(cmds);
+}
+
+function executeCommand(raw) {
+  const cmd = raw.trim().toLowerCase();
+  if (!cmd) return;
+  if (!state.started) {
+    // First command starts the game
+    state.started = true;
+    startTimer();
+  }
+  print('→ ' + cmd, 'dim');
+  document.getElementById('termInput').value = '';
+
+  // Find matching command
+  const match = currentCmds.find(c => (c.cmd||c.label.toLowerCase()) === cmd || c.aliases?.includes(cmd));
+  if (match) {
+    match.action();
+  } else {
+    print(`"${cmd}" — not a valid command here. Type one of the shown commands.`, 'warn');
+  }
+}
+
+// Input submission
+document.getElementById('termInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') executeCommand(document.getElementById('termInput').value);
+});
+document.getElementById('termGo').addEventListener('click', () => executeCommand(document.getElementById('termInput').value));
+
+// ─────────────────────────────────────────────
+// Death / Win
+// ─────────────────────────────────────────────
+function checkDeath() {
+  if (state.player.hp <= 0 && !state.dead) {
+    state.dead = true;
+    clearInterval(timerInterval);
+    print('', '');
+    print('You have died.', 'danger');
+    print('Thanks for playing.', 'danger');
+    const secs = getElapsedSecs();
+    setTimeout(() => {
+      document.getElementById('deadTime').textContent = `Survived for ${formatTime(secs)}`;
+      document.getElementById('deadOv').classList.add('open');
+    }, 1200);
+    setCommands([]);
+  }
+}
+
+async function triggerWin() {
+  if (state.won) return;
+  state.won = true;
+  clearInterval(timerInterval);
+  const secs = getElapsedSecs();
+  print('', '');
+  print('You pull out your key and unlock the chest…', 'info');
+  print('💰 Inside: infinite money and happiness.', 'success');
+  print(`🏆 YOU WIN! Time: ${formatTime(secs)}`, 'success');
+  setCommands([]);
+
+  setTimeout(() => {
+    document.getElementById('winTime').textContent = formatTime(secs);
+    document.getElementById('winOv').classList.add('open');
+    if (!GS.user) {
+      document.getElementById('winAuthNote').textContent = 'Sign in to submit your time to the leaderboard';
+      document.getElementById('winSubmitBtn').style.display = 'none';
+    }
+  }, 1500);
+
+  // Also save as personal best
+  GS.saveScore('treasure-hunt', secs, true);
+}
+
+document.getElementById('winSubmitBtn').addEventListener('click', async () => {
+  if (!GS.user) { GS.signIn(); return; }
+  const secs = getElapsedSecs();
+  await GS.upsertLeaderboard('treasure-hunt', secs, true);
+  document.getElementById('winSubmitBtn').textContent = '✅ Submitted!';
+  document.getElementById('winSubmitBtn').disabled = true;
+});
+document.getElementById('winLbBtn').addEventListener('click', () => {
+  document.getElementById('winOv').classList.remove('open');
+  openLeaderboard();
+});
+document.getElementById('winRestartBtn').addEventListener('click', () => {
+  document.getElementById('winOv').classList.remove('open');
+  initGame();
+});
+document.getElementById('deadRestartBtn').addEventListener('click', () => {
+  document.getElementById('deadOv').classList.remove('open');
+  initGame();
+});
+
+// ─────────────────────────────────────────────
+// LOCATIONS
+// ─────────────────────────────────────────────
+
+function showMainNav() {
+  updateLocation();
+  printBlank();
+  printSep();
+  print(`You are at ${LOC_ICONS[state.location]} ${LOCATIONS[state.location]}.`, 'bold');
+  print('Where to? Stay and explore, or travel east/west.', 'sys');
+  setCommands([
+    {label:'Stay Here', cmd:'stay', primary:true, action: () => showLocationMenu()},
+    {label:'← East',   cmd:'east',               action: () => { state.location=(state.location-1+5)%5; showMainNav(); }},
+    {label:'West →',   cmd:'west',               action: () => { state.location=(state.location+1)%5;   showMainNav(); }},
+  ]);
+}
+
+function showLocationMenu() {
+  const loc = state.location;
+  printBlank();
+  print(`You stayed at ${LOCATIONS[loc]}.`, 'info');
+  print('What will you do here?', 'sys');
+  setCommands([
+    {label:'Work',   cmd:'work',   primary:true, action: () => doWork(loc)},
+    {label:'Search', cmd:'search',               action: () => doSearch(loc)},
+    {label:'← Back', cmd:'back',  back:true,    action: () => showMainNav()},
+  ]);
+}
+
+// ── Work ──────────────────────────────────────
+function doWork(loc) {
+  printBlank();
+  switch(loc) {
+    case 0: // Beach
+      print('You find some work hauling nets. +$10 💰', 'success');
+      state.player.money += 10;
+      break;
+    case 1: // Fields
+      print('You search but there\'s no work to be found here.', 'warn');
+      break;
+    case 2: // Town
+      print('Hard labor — good pay but exhausting.', 'warn');
+      print('+$15 💰  -10 HP ❤️', 'success');
+      state.player.money += 15;
+      state.player.hp -= 10;
+      break;
+    case 3: // Forest
+      print('You do strenuous logging. Brutal work, no pay.', 'warn');
+      print('-20 HP ❤️  +Shovel 🪛', 'info');
+      state.player.hp -= 20;
+      if (!state.player.items.includes('shovel')) state.player.items.push('shovel');
+      break;
+    case 4: // Mountains
+      print('You look for work but there\'s nothing here.', 'warn');
+      break;
+  }
+  updateHotbar();
+  checkDeath();
+  if (!state.dead) goBackToLocation(loc);
+}
+
+// ── Search ────────────────────────────────────
+function doSearch(loc) {
+  printBlank();
+  switch(loc) {
+    case 0: searchBeach(); break;
+    case 1: searchFields(); break;
+    case 2: searchTown(); break;
+    case 3: searchForest(); break;
+    case 4: searchMountains(); break;
+  }
+}
+
+function searchBeach() {
+  print('You see golden sand stretching in every direction.', 'info');
+  setCommands([
+    {label:'Lay in Sand', cmd:'lay',  action: () => {
+      printBlank();
+      print('You lay down and bask in the sun. Peaceful. +5 HP ❤️', 'success');
+      state.player.hp += 5;
+      updateHotbar();
+      goBackToLocation(0);
+    }},
+    {label:'Dig', cmd:'dig', action: () => {
+      printBlank();
+      const hasShovel = state.player.items.includes('shovel');
+      const hasMap    = state.player.items.includes('map');
+      if (hasShovel && hasMap) {
+        print('You use the map to pinpoint the location and dig with your shovel…', 'info');
+        print('✨ You unearth a KEY! 🗝️', 'success');
+        if (!state.player.items.includes('key')) state.player.items.push('key');
+        updateHotbar();
+      } else if (hasShovel && !hasMap) {
+        print('You dig furiously but without a map you can\'t find the key.', 'warn');
+        print('(You need a 🗺️ Map to locate it.)', 'sys');
+      } else if (!hasShovel && hasMap) {
+        print('The map shows you exactly where to dig, but you have no shovel.', 'warn');
+        print('(Find a 🪛 Shovel — try working in the Forest.)', 'sys');
+      } else {
+        print('You scratch at the sand with your hands. Nothing.', 'warn');
+        print('(You need a 🗺️ Map and 🪛 Shovel.)', 'sys');
+      }
+      goBackToLocation(0);
+    }},
+    {label:'← Back', cmd:'back', back:true, action: () => showLocationMenu()},
+  ]);
+}
+
+function searchFields() {
+  print('A caravan appears in the distance, kicking up dust.', 'info');
+  setCommands([
+    {label:'Rob Caravan', cmd:'rob', action: () => {
+      printBlank();
+      if (state.player.items.includes('knife')) {
+        print('You brandish your knife — they hand over the goods and flee!', 'success');
+        print('+$50 💰  -15 HP ❤️  (fight wasn\'t clean)', 'warn');
+        state.player.money += 50;
+        state.player.hp -= 15;
+        updateHotbar();
+        checkDeath();
+      } else {
+        print('You step into the road weaponless. They laugh and drive past.', 'warn');
+        print('(You need a 🔪 Knife — try searching in the Fields first.)', 'sys');
+      }
+      if (!state.dead) goBackToLocation(1);
+    }},
+    {label:'Join Caravan', cmd:'join', action: () => {
+      printBlank();
+      print('You ask to join. A trader shrugs and tosses something at your feet…', 'info');
+      print('A 🔪 KNIFE lands in the dirt. You pocket it.', 'success');
+      if (!state.player.items.includes('knife')) state.player.items.push('knife');
+      updateHotbar();
+      goBackToLocation(1);
+    }},
+    {label:'← Back', cmd:'back', back:true, action: () => showLocationMenu()},
+  ]);
+}
+
+function searchTown() {
+  print('You find a dusty shop. The sign reads:', 'info');
+  print('  🗺️ Map: $20     🔭 Binoculars: $40', 'bold');
+  setCommands([
+    {label:'Buy Map ($20)', cmd:'map', action: () => {
+      printBlank();
+      if (state.player.items.includes('map')) {
+        print('You already have a map.', 'warn');
+      } else if (state.player.money >= 20) {
+        print('You buy the map. 🗺️ +Map  -$20', 'success');
+        state.player.money -= 20;
+        state.player.items.push('map');
+        updateHotbar();
+      } else {
+        print(`Not enough money. You have $${state.player.money}, need $20.`, 'warn');
+        print('(Try working at the Beach or in Town.)', 'sys');
+      }
+      goBackToLocation(2);
+    }},
+    {label:'Buy Binoculars ($40)', cmd:'binoculars', aliases:['binos'], action: () => {
+      printBlank();
+      if (state.player.items.includes('binoculars')) {
+        print('You already have binoculars.', 'warn');
+      } else if (state.player.money >= 40) {
+        print('You buy the binoculars. 🔭 +Binoculars  -$40', 'success');
+        state.player.money -= 40;
+        state.player.items.push('binoculars');
+        updateHotbar();
+      } else {
+        print(`Not enough money. You have $${state.player.money}, need $40.`, 'warn');
+        print('(Rob the caravan or work harder.)', 'sys');
+      }
+      goBackToLocation(2);
+    }},
+    {label:'Leave Store', cmd:'leave', back:true, action: () => showLocationMenu()},
+  ]);
+}
+
+function searchForest() {
+  print('You find a mossy tavern and an old man outside.', 'info');
+  setCommands([
+    {label:'Enter Tavern', cmd:'enter', action: () => {
+      printBlank();
+      print('You spend an hour inside eating and drinking. +10 HP ❤️', 'success');
+      state.player.hp += 10;
+      updateHotbar();
+      goBackToLocation(3);
+    }},
+    {label:'Talk to Old Man', cmd:'talk', action: () => {
+      printBlank();
+      print('"Listen close, traveler…"', 'info');
+      print('He lowers his voice:', 'sys');
+      print('  "A treasure lies hidden deep in the Mountains."', 'info');
+      print('  "🔭 Binoculars are needed to spot the cave entrance."', 'info');
+      print('  "The cave is locked. The 🗝️ Key is buried at the Beach."', 'info');
+      print('  "You\'ll need a 🪛 Shovel and 🗺️ Map to dig it up."', 'info');
+      print('"Now go. And buy some binoculars first — Town has a shop."', 'sys');
+      goBackToLocation(3);
+    }},
+    {label:'← Back', cmd:'back', back:true, action: () => showLocationMenu()},
+  ]);
+}
+
+function searchMountains() {
+  print('You stand at the trailhead. Fog hangs low.', 'info');
+  setCommands([
+    {label:'Hike by Day', cmd:'day', primary:true, action: () => {
+      printBlank();
+      if (state.player.items.includes('binoculars')) {
+        print('You glass the cliffs through your binoculars…', 'info');
+        print('There — a cave entrance, half-hidden by rock!', 'success');
+        if (state.player.items.includes('key')) {
+          triggerWin();
+        } else {
+          print('You rush to the cave. A heavy lock bars the entrance.', 'warn');
+          print('(You need the 🗝️ Key — buried at the Beach.)', 'sys');
+          goBackToLocation(4);
+        }
+      } else {
+        print('You hike for hours but the mountains all look the same.', 'warn');
+        print('(You need 🔭 Binoculars to spot the treasure cave.)', 'sys');
+        goBackToLocation(4);
+      }
+    }},
+    {label:'Hike by Night', cmd:'night', action: () => {
+      printBlank();
+      print('You trip on a root and tumble down a cliff face.', 'danger');
+      print('-60 HP ❤️', 'danger');
+      state.player.hp -= 60;
+      updateHotbar();
+      checkDeath();
+      if (!state.dead) {
+        print('You survive, barely. That was stupid.', 'warn');
+        goBackToLocation(4);
+      }
+    }},
+    {label:'← Back', cmd:'back', back:true, action: () => showLocationMenu()},
+  ]);
+}
+
+function goBackToLocation(loc) {
+  setTimeout(() => showLocationMenu(), 100);
+}
+
+// ─────────────────────────────────────────────
+// Help
+// ─────────────────────────────────────────────
+const COMMAND_DOCS = {
+  'stay':        'Explore current location',
+  'east':        'Move one step east',
+  'west':        'Move one step west',
+  'work':        'Work for money (or items)',
+  'search':      'Search the area',
+  'lay':         'Lay in the sand (Beach)',
+  'dig':         'Dig for buried treasure (Beach)',
+  'rob':         'Rob the caravan (need knife)',
+  'join':        'Join the caravan',
+  'map':         'Buy the map — $20 (Town shop)',
+  'binoculars':  'Buy binoculars — $40 (Town shop)',
+  'leave':       'Leave the shop',
+  'enter':       'Enter the tavern (Forest)',
+  'talk':        'Talk to the old man (Forest)',
+  'day':         'Hike by day (Mountains)',
+  'night':       'Hike by night (risky!)',
+  'back':        'Go back',
+};
+
+function updateHelp(cmds) {
+  const grid = document.getElementById('helpGrid');
+  grid.innerHTML = '';
+  const toShow = cmds.filter(c => c.cmd !== 'back');
+  if (!toShow.length) {
+    grid.innerHTML = '<div style="color:#444;font-size:.8rem">No actions available right now</div>';
+    return;
+  }
+  toShow.forEach(c => {
+    const key = c.cmd || c.label.toLowerCase();
+    const desc = COMMAND_DOCS[key] || '';
+    grid.innerHTML += `<div class="help-item"><div class="help-cmd">${key}</div><div class="help-desc">${desc}</div></div>`;
+  });
+}
+
+document.getElementById('helpBtn').addEventListener('click', () => document.getElementById('helpWrap').classList.add('open'));
+document.getElementById('helpClose').addEventListener('click', () => document.getElementById('helpWrap').classList.remove('open'));
+document.getElementById('helpWrap').addEventListener('click', e => { if(e.target===e.currentTarget) e.currentTarget.classList.remove('open'); });
+
+// ─────────────────────────────────────────────
+// Leaderboard
+// ─────────────────────────────────────────────
+async function openLeaderboard() {
+  document.getElementById('lbWrap').classList.add('open');
+  const list = document.getElementById('lbList');
+  list.innerHTML = '<div class="lb-empty">Loading…</div>';
+  try {
+    const [entries, myEntry] = await Promise.all([
+      GS.getLeaderboard('treasure-hunt', 10, true),
+      GS.getUserLeaderboardEntry('treasure-hunt')
+    ]);
+    if (!entries.length) {
+      list.innerHTML = '<div class="lb-empty">No entries yet. Be the first!</div>';
+      return;
+    }
+    const rankIcons = ['🥇','🥈','🥉'];
+    const isInTop = myEntry && entries.some(e => e.id === myEntry.id);
+    let html = entries.map((e,i) => {
+      const isSelf = myEntry && e.id === myEntry.id;
+      return `<div class="lb-entry${isSelf ? ' lb-self' : ''}">
+        <span class="lb-rank ${i===0?'gold':i===1?'silver':i===2?'bronze':''}">${rankIcons[i]||`#${i+1}`}</span>
+        <span class="lb-name">${e.displayName || 'Anonymous'}</span>
+        <span class="lb-time">${formatTime(e.score)}</span>
+        <span class="lb-date">${e.date||''}</span>
+      </div>`;
+    }).join('');
+    if (myEntry && !isInTop) {
+      html += `<div class="lb-entry lb-self">
+        <span class="lb-rank">—</span>
+        <span class="lb-name">${myEntry.displayName || 'Anonymous'} (you)</span>
+        <span class="lb-time">${formatTime(myEntry.score)}</span>
+        <span class="lb-date">${myEntry.date||''}</span>
+      </div>`;
+    }
+    list.innerHTML = html;
+    if (!GS.user) {
+      document.getElementById('lbNote').textContent = 'Sign in to submit your time';
+    }
+  } catch(err) {
+    list.innerHTML = '<div class="lb-empty">Couldn\'t load leaderboard</div>';
+  }
+}
+document.getElementById('lbBtn').addEventListener('click', openLeaderboard);
+document.getElementById('lbClose').addEventListener('click', () => document.getElementById('lbWrap').classList.remove('open'));
+document.getElementById('lbWrap').addEventListener('click', e => { if(e.target===e.currentTarget) e.currentTarget.classList.remove('open'); });
+
+// ─────────────────────────────────────────────
+// Restart / Quit
+// ─────────────────────────────────────────────
+document.getElementById('restartBtn').addEventListener('click', () => {
+  if (confirm('Restart the game? Current progress will be lost.')) initGame();
+});
+document.getElementById('quitBtn').addEventListener('click', () => {
+  if (confirm('Quit to Arcade?')) window.location.href = '../index.html';
+});
+
+// ─────────────────────────────────────────────
+// Auth
+// ─────────────────────────────────────────────
+// (No auth UI in topbar for treasure hunt — sign in via win screen or leaderboard)
+GS.onAuth(user => {
+  if (user) {
+    document.getElementById('winSubmitBtn').style.display = '';
+    document.getElementById('winAuthNote').textContent = `Signed in as ${user.displayName}`;
+  } else {
+    document.getElementById('winAuthNote').textContent = 'Sign in to submit your time to the leaderboard';
+  }
+});
+
+// ─────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────
+function initGame() {
+  // Reset state
+  state = { location:2, player:{items:[],money:0,hp:100}, started:false, startTime:null, won:false, dead:false };
+  clearInterval(timerInterval);
+  document.getElementById('timerDisp').textContent = '0:00';
+  document.getElementById('output').innerHTML = '';
+  document.getElementById('winOv').classList.remove('open');
+  document.getElementById('deadOv').classList.remove('open');
+  document.getElementById('winSubmitBtn').disabled = false;
+  document.getElementById('winSubmitBtn').textContent = 'Submit Score';
+  updateHotbar();
+  updateLocation();
+
+  // Intro
+  print('═══════════════════════════════════════', 'dim');
+  print('     🗺️  TREASURE HUNT  🗺️', 'bold');
+  print('═══════════════════════════════════════', 'dim');
+  printBlank();
+  print('OBJECTIVE: Find and open the treasure before you die.', 'info');
+  printBlank();
+  print('How to play:', 'sys');
+  print('  • Travel between 5 locations using East / West', 'sys');
+  print('  • At each location: Work (earn money/items) or Search', 'sys');
+  print('  • Keep your HP above zero', 'sys');
+  print('  • Use ❓ Help at any time to see available commands', 'sys');
+  printBlank();
+  print('Hint: Talk to the old man in the Forest. He knows things.', 'warn');
+  printBlank();
+  print('Timer starts on your first action. Good luck.', 'sys');
+  printBlank();
+
+  showMainNav();
+}
+
+initGame();
+</script>
+</body>
+</html>

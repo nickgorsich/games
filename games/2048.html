@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>2048</title>
+<style>
+  :root{--bg:#0f0f0f;--surface:#1a1a1a;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#ff9f0a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  .topbar{width:100%;display:flex;align-items:center;padding:.8rem 1rem;border-bottom:1px solid var(--border);background:var(--surface);gap:1rem}
+  .back{color:var(--muted);text-decoration:none;font-size:.9rem}.back:hover{color:var(--text)}
+  h1{font-size:1rem;font-weight:700;flex:1}
+  .scorerow{display:flex;gap:1rem;margin:1rem}
+  .scorebox{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.4rem .9rem;text-align:center;min-width:70px}
+  .scorebox label{display:block;font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .scorebox span{font-size:1.1rem;font-weight:700;color:var(--accent)}
+  /* Grid: relative container, tiles absolute */
+  .grid{background:#2a2a2a;border-radius:12px;padding:8px;width:min(380px,96vw);margin-bottom:1rem;position:relative;user-select:none}
+  .tile{position:absolute;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.4rem}
+  .tile.new-tile{animation:appear .15s ease}
+  .tile.merged{animation:merge .18s ease}
+  @keyframes appear{0%{opacity:0;transform:scale(.5)}100%{opacity:1;transform:scale(1)}}
+  @keyframes merge{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .t0{background:#333;color:transparent}
+  .t2{background:#eee4da;color:#776e65}.t4{background:#ede0c8;color:#776e65}
+  .t8{background:#f2b179;color:#fff}.t16{background:#f59563;color:#fff}
+  .t32{background:#f67c5f;color:#fff}.t64{background:#f65e3b;color:#fff}
+  .t128{background:#edcf72;color:#fff;font-size:1.1rem}.t256{background:#edcc61;color:#fff;font-size:1.1rem}
+  .t512{background:#edc850;color:#fff;font-size:1rem}.t1024{background:#edc53f;color:#fff;font-size:.9rem}
+  .t2048{background:#edc22e;color:#fff;font-size:.85rem;box-shadow:0 0 20px #edc22e88}
+  .tbig{background:#3c3a32;color:#fff;font-size:.8rem}
+  .btn{background:var(--accent);color:#000;border:none;border-radius:8px;padding:.5rem 1.2rem;font-size:.85rem;font-weight:700;cursor:pointer}
+  .btn:hover{filter:brightness(.9)}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;flex-direction:column;align-items:center;justify-content:center;gap:1rem}
+  .overlay h2{font-size:2rem}.overlay p{color:var(--muted)}
+  .lb-wrap{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+  .lb-wrap.open{opacity:1;pointer-events:all}
+  .lb-modal{background:#111;border:1px solid #2e2e2e;border-radius:8px;padding:1.5rem;width:90%;max-width:440px;max-height:80vh;overflow-y:auto;position:relative}
+  .lb-modal h2{font-size:1.05rem;font-weight:700;margin-bottom:1rem}
+  .lb-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:#666;font-size:1.1rem;cursor:pointer}
+  .lb-entry{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid #1e1e1e;font-size:.82rem}
+  .lb-rank{width:22px;color:#555;font-weight:700;font-family:monospace}
+  .lb-name{flex:1;color:#d0d0d0}
+  .lb-score{color:var(--accent);font-weight:700;font-family:monospace}
+  .lb-date{color:#444;font-size:.72rem;margin-left:.3rem}
+  .lb-empty{color:#555;text-align:center;padding:1.5rem;font-size:.85rem}
+  .lb-self{background:rgba(255,159,10,.08);border-radius:4px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back" href="../index.html">← Back</a>
+  <h1>🔢 2048</h1>
+  <button class="btn" id="lbBtn" style="font-size:.78rem;padding:.3rem .8rem">🏆 LB</button>
+</div>
+<div class="scorerow">
+  <div class="scorebox"><label>Score</label><span id="score">0</span></div>
+  <div class="scorebox"><label>Best</label><span id="best">0</span></div>
+  <button class="btn" onclick="init()" style="margin-left:.5rem">New</button>
+</div>
+<div class="grid" id="grid"></div>
+<p style="color:var(--muted);font-size:.78rem;text-align:center">Arrow keys · WASD · Swipe</p>
+<div class="overlay" id="winOv"><h2>🎉 You Win!</h2><p>Keep going or start over</p><div><button class="btn" onclick="document.getElementById('winOv').style.display='none'">Keep Going</button><button class="btn" onclick="init()" style="margin-left:.5rem">New Game</button></div></div>
+<div class="overlay" id="loseOv"><h2>Game Over</h2><p id="loseTxt"></p><div style="display:flex;gap:.5rem"><button class="btn" onclick="init()">Try Again</button><button class="btn" id="loseOvLbBtn" style="background:var(--surface);color:var(--text);border:1px solid var(--border)">🏆 LB</button></div></div>
+<div class="lb-wrap" id="lbWrap">
+  <div class="lb-modal">
+    <button class="lb-close" id="lbClose">✕</button>
+    <h2>🏆 2048 — Leaderboard</h2>
+    <div id="lbList"><div class="lb-empty">Loading…</div></div>
+  </div>
+</div>
+
+<script type="module">
+import GS from '../firebase-scores.js';
+
+// ── STATE ──
+let tiles = [], nextId = 0;
+let score = 0, best = parseInt(localStorage.getItem('hs_2048')||0), won = false;
+let animating = false;
+
+document.getElementById('best').textContent = best;
+GS.onAuth(async u=>{if(u){const s=await GS.getScore('2048');if(s&&s.bestScore>best){best=s.bestScore;document.getElementById('best').textContent=best;}}});
+
+// ── GRID SIZING ──
+const GRID_PAD = 8, GAP = 8;
+function getTileSize() {
+  const g = document.getElementById('grid');
+  return Math.floor((g.offsetWidth - 2*GRID_PAD - 3*GAP) / 4);
+}
+function getOffset() { return getTileSize() + GAP; }
+
+// ── SCORE ──
+function addScore(n) {
+  score += n;
+  document.getElementById('score').textContent = score;
+  if(score > best) { best = score; localStorage.setItem('hs_2048', best); document.getElementById('best').textContent = best; }
+}
+
+// ── ADD TILE ──
+function addTile() {
+  const occupied = new Set(tiles.map(t => t.row*4 + t.col));
+  const empty = [];
+  for(let i=0;i<16;i++) if(!occupied.has(i)) empty.push(i);
+  if(!empty.length) return;
+  const idx = empty[Math.floor(Math.random()*empty.length)];
+  tiles.push({id:nextId++, value:Math.random()<.9?2:4, row:Math.floor(idx/4), col:idx%4, isNew:true, isMerged:false});
+}
+
+// ── STATIC RENDER (after animation / on init) ──
+function render() {
+  const g = document.getElementById('grid');
+  const ts = getTileSize(), off = getOffset();
+  g.style.height = (4*ts + 3*GAP + 2*GRID_PAD) + 'px';
+  let html = '';
+  // empty cells
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+    html += `<div class="tile t0" style="width:${ts}px;height:${ts}px;top:${GRID_PAD+r*off}px;left:${GRID_PAD+c*off}px"></div>`;
+  }
+  // tiles
+  tiles.forEach(t => {
+    const top = GRID_PAD + t.row*off, left = GRID_PAD + t.col*off;
+    const cls = t.value <= 2048 ? 't'+t.value : 'tbig';
+    const anim = t.isNew ? ' new-tile' : (t.isMerged ? ' merged' : '');
+    html += `<div class="tile ${cls}${anim}" data-id="${t.id}" style="width:${ts}px;height:${ts}px;top:${top}px;left:${left}px">${t.value}</div>`;
+  });
+  g.innerHTML = html;
+  tiles.forEach(t => { t.isNew = false; t.isMerged = false; });
+}
+
+// ── ANIMATED RENDER (FLIP technique) ──
+function renderWithAnimation(prevPos) {
+  const g = document.getElementById('grid');
+  const ts = getTileSize(), off = getOffset();
+  g.style.height = (4*ts + 3*GAP + 2*GRID_PAD) + 'px';
+  let html = '';
+  // empty cells
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+    html += `<div class="tile t0" style="width:${ts}px;height:${ts}px;top:${GRID_PAD+r*off}px;left:${GRID_PAD+c*off}px"></div>`;
+  }
+  // tiles — start at old positions via transform
+  tiles.forEach(t => {
+    const top = GRID_PAD + t.row*off, left = GRID_PAD + t.col*off;
+    const cls = t.value <= 2048 ? 't'+t.value : 'tbig';
+    const old = prevPos.get(t.id);
+    let transform = '';
+    if(old) {
+      const dy = (old.row - t.row) * off, dx = (old.col - t.col) * off;
+      if(dx || dy) transform = `translate(${dx}px,${dy}px)`;
+    }
+    html += `<div class="tile ${cls}" data-id="${t.id}" style="width:${ts}px;height:${ts}px;top:${top}px;left:${left}px;transform:${transform}">${t.value}</div>`;
+  });
+  g.innerHTML = html;
+  // Force layout, then animate to final positions
+  g.offsetHeight;
+  requestAnimationFrame(() => {
+    g.querySelectorAll('.tile[data-id]').forEach(el => {
+      el.style.transition = 'transform 120ms ease';
+      el.style.transform = '';
+    });
+  });
+}
+
+// ── SLIDE ROW/COL ──
+// Returns result array (same tiles, reordered + merged), doesn't modify positions
+function slideArr(arr) {
+  const seq = arr.filter(Boolean);
+  const result = [];
+  let merged = false;
+  for(let i=0;i<seq.length;i++) {
+    if(!merged && i+1<seq.length && seq[i].value===seq[i+1].value) {
+      seq[i].value *= 2;
+      seq[i].isMerged = true;
+      addScore(seq[i].value);
+      if(seq[i].value===2048&&!won){won=true;setTimeout(()=>document.getElementById('winOv').style.display='flex',200);}
+      tiles = tiles.filter(t => t !== seq[i+1]); // remove absorbed tile
+      result.push(seq[i]);
+      i++; merged = true;
+    } else {
+      result.push(seq[i]);
+      merged = false;
+    }
+  }
+  while(result.length<4) result.push(null);
+  return result;
+}
+
+// ── APPLY MOVE ──
+function applyMove(dir) {
+  let moved = false;
+  const getRow = r => { const a=Array(4).fill(null); tiles.forEach(t=>{if(t.row===r)a[t.col]=t;}); return a; };
+  const getCol = c => { const a=Array(4).fill(null); tiles.forEach(t=>{if(t.col===c)a[t.row]=t;}); return a; };
+
+  if(dir==='l') {
+    for(let r=0;r<4;r++) {
+      const result = slideArr(getRow(r));
+      result.forEach((t,c)=>{ if(t){if(t.col!==c)moved=true; t.col=c; t.row=r; }});
+    }
+  } else if(dir==='r') {
+    for(let r=0;r<4;r++) {
+      const result = slideArr(getRow(r).reverse());
+      result.forEach((t,i)=>{ const c=3-i; if(t){if(t.col!==c)moved=true; t.col=c; t.row=r; }});
+    }
+  } else if(dir==='u') {
+    for(let c=0;c<4;c++) {
+      const result = slideArr(getCol(c));
+      result.forEach((t,r)=>{ if(t){if(t.row!==r)moved=true; t.row=r; t.col=c; }});
+    }
+  } else {
+    for(let c=0;c<4;c++) {
+      const result = slideArr(getCol(c).reverse());
+      result.forEach((t,i)=>{ const r=3-i; if(t){if(t.row!==r)moved=true; t.row=r; t.col=c; }});
+    }
+  }
+  return moved;
+}
+
+// ── CAN MOVE ──
+function canMove() {
+  if(tiles.length < 16) return true;
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+    const t = tiles.find(t=>t.row===r&&t.col===c);
+    if(!t) return true;
+    if(c<3){const right=tiles.find(t=>t.row===r&&t.col===c+1);if(right&&right.value===t.value)return true;}
+    if(r<3){const down=tiles.find(t=>t.row===r+1&&t.col===c);if(down&&down.value===t.value)return true;}
+  }
+  return false;
+}
+
+// ── MOVE WITH ANIMATION ──
+function move(dir) {
+  if(animating) return;
+  const prevPos = new Map(tiles.map(t=>[t.id,{row:t.row,col:t.col}]));
+  tiles.forEach(t=>{t.isNew=false;t.isMerged=false;});
+  const moved = applyMove(dir);
+  if(!moved) return;
+  animating = true;
+  renderWithAnimation(prevPos);
+  setTimeout(()=>{
+    addTile();
+    render();
+    animating = false;
+    if(!canMove()){
+      setTimeout(()=>{
+        document.getElementById('loseTxt').textContent='Score: '+score;
+        document.getElementById('loseOv').style.display='flex';
+        GS.saveScore('2048',score);
+        if(GS.user)GS.upsertLeaderboard('2048',score);
+      },150);
+    }
+  }, 130);
+}
+
+// ── INIT ──
+function init() {
+  tiles=[]; nextId=0; score=0; won=false;
+  document.getElementById('score').textContent=0;
+  document.getElementById('winOv').style.display='none';
+  document.getElementById('loseOv').style.display='none';
+  addTile(); addTile(); render();
+}
+
+// ── INPUT ──
+document.addEventListener('keydown',e=>{
+  const map={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',a:'l',d:'r',w:'u',s:'d'};
+  if(map[e.key]){e.preventDefault();move(map[e.key]);}
+});
+let tx,ty;
+document.getElementById('grid').addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+document.getElementById('grid').addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>20)move(dx>0?'r':'l');
+  else if(Math.abs(dy)>20)move(dy>0?'d':'u');
+});
+window.init=init;
+init();
+
+// ── LEADERBOARD ──
+async function openLb(){
+  document.getElementById('lbWrap').classList.add('open');
+  const list=document.getElementById('lbList');
+  list.innerHTML='<div class="lb-empty">Loading…</div>';
+  try{
+    const[entries,myEntry]=await Promise.all([GS.getLeaderboard('2048',10),GS.getUserLeaderboardEntry('2048')]);
+    if(!entries.length){list.innerHTML='<div class="lb-empty">No entries yet — be the first!</div>';return;}
+    const medals=['🥇','🥈','🥉'];
+    const isInTop=myEntry&&entries.some(e=>e.id===myEntry.id);
+    let html=entries.map((e,i)=>{
+      const isSelf=myEntry&&e.id===myEntry.id;
+      return`<div class="lb-entry${isSelf?' lb-self':''}"><span class="lb-rank">${medals[i]||'#'+(i+1)}</span><span class="lb-name">${e.displayName||'Anonymous'}</span><span class="lb-score">${e.score.toLocaleString()}</span><span class="lb-date">${e.date||''}</span></div>`;
+    }).join('');
+    if(myEntry&&!isInTop)html+=`<div class="lb-entry lb-self"><span class="lb-rank">—</span><span class="lb-name">${myEntry.displayName||'Anonymous'} (you)</span><span class="lb-score">${myEntry.score.toLocaleString()}</span><span class="lb-date">${myEntry.date||''}</span></div>`;
+    list.innerHTML=html;
+  }catch{list.innerHTML='<div class="lb-empty">Couldn\'t load leaderboard</div>';}
+}
+document.getElementById('lbBtn').addEventListener('click',openLb);
+document.getElementById('loseOvLbBtn').addEventListener('click',openLb);
+document.getElementById('lbClose').addEventListener('click',()=>document.getElementById('lbWrap').classList.remove('open'));
+document.getElementById('lbWrap').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('open');});
+</script>
+</body>
+</html>

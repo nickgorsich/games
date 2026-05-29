@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>🕹️ ChudLand</title>
+<style>
+  :root{--bg:#0f0f0f;--surface:#1a1a1a;--surface2:#242424;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#ff6b35;--accent2:#ff3b30;--radius:12px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh}
+  header{text-align:center;padding:3rem 1rem 2rem;background:linear-gradient(180deg,#1a1a1a 0%,transparent 100%);border-bottom:1px solid var(--border)}
+  .logo{font-size:3rem;margin-bottom:.5rem}
+  h1{font-size:2.5rem;font-weight:900;letter-spacing:-.04em;background:linear-gradient(135deg,#ff6b35,#ff3b30);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .tagline{color:var(--muted);margin-top:.4rem;font-size:.95rem}
+  .filters{display:flex;gap:.5rem;padding:1.2rem 1.5rem;flex-wrap:wrap;justify-content:center;border-bottom:1px solid var(--border);background:var(--surface)}
+  .filter{padding:.35rem 1rem;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:.85rem;transition:all .15s}
+  .filter:hover,.filter.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1.2rem;padding:1.5rem;max-width:1100px;margin:0 auto}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.4rem;cursor:pointer;transition:transform .18s,border-color .18s;position:relative;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:.75rem}
+  .card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--card-color,#ff6b35) 0%,transparent 60%);opacity:.06;pointer-events:none}
+  .card:hover{transform:translateY(-4px);border-color:var(--card-color,var(--accent))}
+  .card-icon{font-size:2.8rem;line-height:1}
+  .card-title{font-size:1.1rem;font-weight:700;letter-spacing:-.02em}
+  .card-desc{font-size:.82rem;color:var(--muted);line-height:1.5;flex:1}
+  .card-meta{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .tag{font-size:.72rem;padding:.2rem .6rem;border-radius:20px;background:var(--surface2);border:1px solid var(--border);color:var(--muted)}
+  .hs{font-size:.72rem;color:var(--muted)}
+  .hs span{color:var(--accent);font-weight:600}
+  .play-btn{background:var(--card-color,var(--accent));color:#fff;border:none;border-radius:8px;padding:.5rem 1.2rem;font-size:.85rem;font-weight:700;cursor:pointer;transition:filter .15s;align-self:flex-start}
+  .play-btn:hover{filter:brightness(1.15)}
+  footer{text-align:center;padding:2rem;color:var(--muted);font-size:.8rem;border-top:1px solid var(--border);margin-top:2rem}
+  /* Recently Played strip */
+  .recent-strip{padding:.75rem 1.5rem 0;max-width:1100px;margin:0 auto}
+  .recent-label{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.5rem;font-weight:600}
+  .recent-cards{display:flex;gap:.5rem;flex-wrap:nowrap;overflow-x:auto;padding-bottom:.4rem;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+  .recent-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.5rem .85rem;display:flex;align-items:center;gap:.45rem;cursor:pointer;text-decoration:none;color:inherit;white-space:nowrap;transition:transform .18s,border-color .18s;flex-shrink:0}
+  .recent-card:hover{transform:translateY(-2px);border-color:var(--card-color,var(--accent))}
+  .recent-card-icon{font-size:1.3rem;line-height:1}
+  .recent-card-title{font-size:.8rem;font-weight:600}
+  /* ── Stats modal ── */
+  .stats-wrap{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:200;opacity:0;pointer-events:none;transition:opacity .25s}
+  .stats-wrap.open{opacity:1;pointer-events:all}
+  .stats-modal{background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius);width:90%;max-width:480px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
+  .stats-hdr{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.2rem;border-bottom:1px solid var(--border);flex-shrink:0}
+  .stats-hdr-left{display:flex;flex-direction:column;gap:.15rem}
+  .stats-title{font-size:1rem;font-weight:700}
+  .stats-user{font-size:.72rem;color:var(--muted)}
+  .stats-close{background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer;padding:.25rem;line-height:1;min-width:32px;min-height:32px}
+  .stats-close:hover{color:var(--text)}
+  .stats-body{overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.6rem;flex:1}
+  .stats-footer{padding:.75rem 1.2rem;border-top:1px solid var(--border);flex-shrink:0}
+  .stats-so{width:100%;background:none;border:1px solid var(--border);color:var(--muted);padding:.45rem;border-radius:8px;cursor:pointer;font-size:.82rem;transition:all .15s}
+  .stats-so:hover{border-color:#555;color:var(--text)}
+  .stats-spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:statspin .7s linear infinite;margin:2.5rem auto}
+  @keyframes statspin{to{transform:rotate(360deg)}}
+  .stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.75rem 1rem;display:flex;align-items:center;gap:.85rem}
+  .stat-icon{font-size:1.5rem;line-height:1;flex-shrink:0;width:28px;text-align:center}
+  .stat-info{flex:1;min-width:0}
+  .stat-name{font-size:.82rem;font-weight:700;margin-bottom:.18rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat-best{font-size:.73rem;color:var(--muted)}
+  .stat-best b{color:var(--text);font-weight:600}
+  .stat-rank{font-size:.78rem;font-weight:700;text-align:right;white-space:nowrap;flex-shrink:0;min-width:70px}
+  .stat-rank.top1{color:#ffd60a}
+  .stat-rank.top3{color:var(--accent)}
+  .stat-rank.ranked{color:#aaa}
+  .stat-rank.unranked{color:#444}
+  .stats-err{color:var(--muted);font-size:.82rem;text-align:center;padding:2rem}
+  /* Account pill button */
+  .acct-btn{display:inline-flex;align-items:center;gap:8px;background:#1a1a1a;border:1px solid #3a3a3c;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:.82rem;font-weight:600;transition:border-color .15s;color:#666;line-height:1}
+  .acct-btn:hover{border-color:var(--accent)}
+  .acct-btn.signed-in{color:#fff}
+  .acct-btn.signed-in svg{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🕹️</div>
+  <h1>ChudLand</h1>
+  <p class="tagline">Nicholas' Project Portfolio</p>
+  <div id="authArea" style="margin-top:.8rem">
+    <button id="signInBtn" class="acct-btn" title="Sign in to track scores" aria-label="Sign in">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+      Account
+    </button>
+  </div>
+</header>
+
+<div class="filters">
+  <button class="filter active" data-f="all">All</button>
+  <button class="filter" data-f="arcade">Arcade</button>
+  <button class="filter" data-f="puzzle">Puzzle</button>
+  <button class="filter" data-f="word">Word</button>
+  <button class="filter" data-f="strategy">Strategy</button>
+  <button class="filter" data-f="adventure">Adventure</button>
+  <button class="filter" data-f="1v1">1v1</button>
+  <button class="filter" data-f="utility">Utility</button>
+</div>
+
+<div class="recent-strip" id="recentStrip" style="display:none">
+  <div class="recent-label">Recently Played</div>
+  <div class="recent-cards" id="recentCards"></div>
+</div>
+<div class="grid" id="grid"></div>
+
+<footer>Built with Jarvis · add more games anytime</footer>
+
+<!-- Profile Stats Modal -->
+<div class="stats-wrap" id="statsModal">
+  <div class="stats-modal">
+    <div class="stats-hdr">
+      <div class="stats-hdr-left">
+        <span class="stats-title">Your Stats</span>
+        <span class="stats-user" id="statsUser"></span>
+      </div>
+      <button class="stats-close" id="statsClose" aria-label="Close">✕</button>
+    </div>
+    <div class="stats-body" id="statsBody">
+      <div class="stats-spinner"></div>
+    </div>
+    <div class="stats-footer">
+      <button class="stats-so" id="statsSignOut">Sign out</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import GS from './firebase-scores.js';
+
+let cloudScores = {};
+
+const games = [
+  {id:'speed-wordle',  title:'Speed Wordle',       icon:'⚡', desc:'Guess the 5-letter word in 6 tries. Race the clock — fastest time wins.',                                  tag:'word',      color:'#ff9f0a', hs:'',          file:'games/speed-wordle.html'},
+  {id:'treasure-hunt', title:'Treasure Hunt',       icon:'🗺️', desc:'Text-based adventure. Explore 5 locations, find the key, open the treasure.',                            tag:'adventure', color:'#ffd60a', hs:'',          file:'games/treasure-hunt.html'},
+  {id:'brawl-stats',   title:'Brawl Stars Stats',   icon:'⭐', desc:'Look up any player — profile, brawlers, battle log and club info.',                                       tag:'utility',   color:'#6ee7b7', hs:'',          file:'games/brawl-stats.html'},
+  {id:'catan',         title:'Catan Dice',           icon:'🎲', desc:'Roll dice, track distributions, end the game and save history. Perfect for game night.',                  tag:'strategy',  color:'#ff3b30', hs:'',          file:'games/catan.html'},
+  {id:'snake',         title:'Snake',                icon:'🐍', desc:'Classic snake — eat, grow, survive. How long can you last?',                                              tag:'arcade',    color:'#30d158', hs:'hs_snake',  file:'games/snake.html'},
+  {id:'breakout',      title:'Breakout',             icon:'🧱', desc:'Smash every brick. Classic arcade brick-breaker with levels.',                                            tag:'arcade',    color:'#ff6b35', hs:'hs_breakout',file:'games/breakout.html'},
+  {id:'ttt',           title:'Tic Tac Toe',          icon:'❌', desc:'Take on an unbeatable AI or challenge a friend.',                                                         tags:['strategy','1v1'],  color:'#5e9bff', hs:'',          file:'games/tic-tac-toe.html'},
+  {id:'2048',          title:'2048',                 icon:'🔢', desc:'Slide and merge tiles to reach the legendary 2048 tile.',                                                 tag:'puzzle',    color:'#ff9f0a', hs:'hs_2048',   file:'games/2048.html'},
+  {id:'memory',        title:'Memory Match',         icon:'🃏', desc:'Flip cards, find pairs. Test your memory against the clock.',                                             tag:'puzzle',    color:'#bf5af2', hs:'hs_memory', file:'games/memory.html'},
+  {id:'word',          title:'Word Scramble',        icon:'🔤', desc:'Unscramble the letters before time runs out. 10 rounds.',                                                 tag:'word',      color:'#64d2ff', hs:'hs_word',   file:'games/word-scramble.html'},
+  {id:'password-gen',  title:'Password Generator',   icon:'🔐', desc:'Generate secure passwords with custom length and character options.',                                     tag:'utility',   color:'#5e9bff', hs:'',          file:'games/password-gen.html'},
+];
+
+const grid = document.getElementById('grid');
+
+function getBest(g) {
+  const cloud = cloudScores[g.id];
+  const local = g.hs ? parseInt(localStorage.getItem(g.hs)||0)||null : null;
+  if (cloud) return cloud.bestScore;
+  return local;
+}
+
+function getRecent() {
+  return JSON.parse(localStorage.getItem('chudland_recent') || '[]');
+}
+
+function pushRecent(id) {
+  const prev = getRecent();
+  const updated = [id, ...prev.filter(r => r !== id)].slice(0, 5);
+  localStorage.setItem('chudland_recent', JSON.stringify(updated));
+}
+
+function renderRecent(filter) {
+  const strip = document.getElementById('recentStrip');
+  if (filter !== 'all') { strip.style.display = 'none'; return; }
+  const ids = getRecent();
+  if (!ids.length) { strip.style.display = 'none'; return; }
+  strip.style.display = 'block';
+  document.getElementById('recentCards').innerHTML = ids.map(id => {
+    const g = games.find(g => g.id === id);
+    if (!g) return '';
+    return `<a class="recent-card" href="${g.file}" style="--card-color:${g.color}" data-id="${g.id}">
+      <span class="recent-card-icon">${g.icon}</span>
+      <span class="recent-card-title">${g.title}</span>
+    </a>`;
+  }).filter(Boolean).join('');
+  // Track clicks on recent strip
+  document.getElementById('recentCards').querySelectorAll('.recent-card').forEach(a => {
+    a.addEventListener('click', () => pushRecent(a.dataset.id), {once:true});
+  });
+}
+
+function render(filter) {
+  const list = filter === 'all' ? games : games.filter(g => {
+    const tags = g.tags || [g.tag];
+    return tags.includes(filter);
+  });
+  grid.innerHTML = list.map(g => {
+    const hs = getBest(g);
+    const played = cloudScores[g.id]?.timesPlayed;
+    return `<a class="card" href="${g.file}" style="--card-color:${g.color}" data-id="${g.id}" data-tag="${g.tag||''}">
+      <div class="card-icon">${g.icon}</div>
+      <div class="card-title">${g.title}</div>
+      <div class="card-desc">${g.desc}</div>
+      <div class="card-meta">
+        ${(g.tags||[g.tag]).map(t=>`<span class="tag">${t}</span>`).join('')}
+        ${hs !== null ? `<span class="hs">Best: <span>${g.id==='memory'?hs+'s':hs}</span></span>` : ''}
+      </div>
+      ${played ? `<span style="font-size:.68rem;color:#666">Played ${played}×</span>` : ''}
+      <button class="play-btn" style="background:${g.color}">▶ Play</button>
+    </a>`;
+  }).join('');
+  // Track clicks on main grid cards
+  grid.querySelectorAll('.card[data-id]').forEach(a => {
+    a.addEventListener('click', () => pushRecent(a.dataset.id), {once:true});
+  });
+  renderRecent(filter);
+}
+
+let activeFilter = 'all';
+document.querySelectorAll('.filter').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.f;
+    render(activeFilter);
+  });
+});
+
+// Auth
+const authArea = document.getElementById('authArea');
+document.getElementById('signInBtn').addEventListener('click', () => GS.signIn());
+
+const PERSON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>`;
+GS.onAuth(async user => {
+  if (user) {
+    authArea.innerHTML = `<button id="soBtn" class="acct-btn signed-in" title="Your stats — ${user.displayName||user.email}" aria-label="Your stats">${PERSON_SVG} Account</button>`;
+    document.getElementById('soBtn').addEventListener('click', () => openStatsModal());
+    cloudScores = await GS.getAllScores();
+  } else {
+    authArea.innerHTML = `<button id="signInBtn" class="acct-btn" title="Sign in to track scores" aria-label="Sign in">${PERSON_SVG} Account</button>`;
+    document.getElementById('signInBtn').addEventListener('click', () => GS.signIn());
+    cloudScores = {};
+  }
+  render(activeFilter);
+});
+
+// ── Stats Modal ──────────────────────────────────────────────────────
+const LB_GAMES = [
+  {id:'speed-wordle',       title:'Speed Wordle',           icon:'⚡',  lowerIsBetter:true},
+  {id:'treasure-hunt',      title:'Treasure Hunt',          icon:'🗺️', lowerIsBetter:true},
+  {id:'snake',              title:'Snake',                  icon:'🐍',  lowerIsBetter:false},
+  {id:'breakout',           title:'Breakout',               icon:'🧱',  lowerIsBetter:false},
+  {id:'2048',               title:'2048',                   icon:'🔢',  lowerIsBetter:false},
+  {id:'memory',             title:'Memory Match',           icon:'🃏',  lowerIsBetter:true},
+  {id:'word-scramble',      title:'Word Scramble (Normal)', icon:'🔤',  lowerIsBetter:false},
+  {id:'word-scramble-hard', title:'Word Scramble (Hard)',   icon:'🔤',  lowerIsBetter:false},
+];
+
+function fmtVal(val, lowerIsBetter) {
+  if (val == null) return '—';
+  if (lowerIsBetter) {
+    const m = Math.floor(val/60), s = val%60;
+    return `${m}:${String(s).padStart(2,'0')}`;
+  }
+  return val.toLocaleString();
+}
+
+async function openStatsModal() {
+  const user = GS.user;
+  if (!user) { GS.signIn(); return; }
+  const modal = document.getElementById('statsModal');
+  const body  = document.getElementById('statsBody');
+  document.getElementById('statsUser').textContent = user.displayName || user.email;
+  body.innerHTML = '<div class="stats-spinner"></div>';
+  modal.classList.add('open');
+
+  try {
+    const results = await Promise.all(LB_GAMES.map(async g => {
+      const [score, entries, myEntry, meta] = await Promise.all([
+        GS.getScore(g.id),
+        GS.getLeaderboard(g.id, 100, g.lowerIsBetter),
+        GS.getUserLeaderboardEntry(g.id),
+        GS.getLeaderboardMeta(g.id),
+      ]);
+      let rank = null;
+      const total = Math.max(entries.length, meta.totalEntries || 0);
+      if (myEntry && entries.length) {
+        const idx = entries.findIndex(e => e.id === myEntry.id);
+        if (idx !== -1) rank = idx + 1;
+      }
+      return { ...g, score, rank, total };
+    }));
+
+    body.innerHTML = results.map(r => {
+      const best = r.score?.bestScore ?? null;
+      const played = r.score?.timesPlayed ?? 0;
+      const bestStr = fmtVal(best, r.lowerIsBetter);
+      const playedStr = played ? ` · ${played}× played` : '';
+      const totalStr = r.total > 99 ? '99+' : (r.total || '—');
+
+      let rankHtml, rankClass;
+      if (r.rank === 1)              { rankHtml = `🥇 #1 of ${totalStr}`; rankClass = 'top1'; }
+      else if (r.rank && r.rank <= 3){ rankHtml = `🥈 #${r.rank} of ${totalStr}`; rankClass = 'top3'; }
+      else if (r.rank)               { rankHtml = `#${r.rank} of ${totalStr}`; rankClass = 'ranked'; }
+      else                           { rankHtml = 'No entry'; rankClass = 'unranked'; }
+
+      return `<div class="stat-card">
+        <div class="stat-icon">${r.icon}</div>
+        <div class="stat-info">
+          <div class="stat-name">${r.title}</div>
+          <div class="stat-best">Best: <b>${bestStr}</b>${playedStr}</div>
+        </div>
+        <div class="stat-rank ${rankClass}">${rankHtml}</div>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    body.innerHTML = '<div class="stats-err">Couldn\'t load stats — try again</div>';
+  }
+}
+
+document.getElementById('statsClose').addEventListener('click', () =>
+  document.getElementById('statsModal').classList.remove('open'));
+document.getElementById('statsModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+});
+document.getElementById('statsSignOut').addEventListener('click', () => {
+  document.getElementById('statsModal').classList.remove('open');
+  GS.signOutUser();
+});
+
+render('all');
+</script>
+</body>
+</html>

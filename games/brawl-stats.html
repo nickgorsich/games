@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Brawl Stars Stats</title>
+<style>
+:root{--bg:#0f0f0f;--surface:#1a1a1a;--surface2:#242424;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#6ee7b7;--accent2:#60a5fa;--radius:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:1rem 1rem 3rem}
+
+.topbar{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;padding:.75rem 0 1.2rem}
+.back{color:var(--muted);text-decoration:none;font-size:.82rem;border:1px solid var(--border);padding:.3rem .7rem;border-radius:6px}
+.back:hover{color:var(--text);border-color:#555}
+
+.title-area{text-align:center;margin-bottom:1.5rem}
+h1{font-size:1.6rem;font-weight:900;background:linear-gradient(135deg,#6ee7b7,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:.25rem}
+.sub{color:var(--muted);font-size:.85rem}
+
+/* Search bar */
+.search-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem 1.4rem;width:100%;max-width:900px;margin-bottom:1rem}
+.search-row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.tag-input{flex:1;min-width:200px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:.6rem .9rem;border-radius:8px;font-size:.9rem;outline:none}
+.tag-input:focus{border-color:var(--accent)}
+.tag-input::placeholder{color:var(--muted)}
+.load-btn{background:linear-gradient(135deg,#6ee7b7,#60a5fa);color:#042028;border:none;padding:.6rem 1.2rem;border-radius:8px;font-size:.9rem;font-weight:700;cursor:pointer;transition:filter .15s;white-space:nowrap;min-height:44px}
+.load-btn:hover{filter:brightness(1.1)}
+.status{font-size:.8rem;color:var(--muted);margin-left:.2rem}
+
+.opts{display:flex;gap:1rem;flex-wrap:wrap;margin-top:.8rem}
+.opt-label{display:flex;align-items:center;gap:.4rem;font-size:.82rem;color:var(--muted);cursor:pointer;user-select:none}
+.opt-label input{accent-color:var(--accent)}
+
+/* Main grid */
+.main-grid{display:grid;grid-template-columns:1fr 340px;gap:1rem;width:100%;max-width:900px}
+@media(max-width:680px){.main-grid{grid-template-columns:1fr}}
+
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem}
+.panel-title{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:.9rem}
+
+/* Profile panel */
+.profile-header{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem}
+.profile-name{font-size:1.2rem;font-weight:800}
+.profile-tag{font-size:.75rem;color:var(--muted);margin-top:.15rem;font-family:monospace}
+.trophy-big{font-size:1.4rem;font-weight:900;color:var(--accent);text-align:right}
+.trophy-sub{font-size:.7rem;color:var(--muted);text-align:right}
+.profile-rows{margin-top:.9rem;display:flex;flex-direction:column;gap:.35rem}
+.profile-row{display:flex;justify-content:space-between;font-size:.82rem}
+.profile-row .lbl{color:var(--muted)}
+.profile-row .val{font-weight:600}
+
+/* Brawlers */
+.brawler-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem}
+.brawler-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.65rem .8rem}
+.brawler-name{font-size:.82rem;font-weight:700;margin-bottom:.25rem}
+.brawler-meta{font-size:.72rem;color:var(--muted)}
+.brawler-badges{display:flex;gap:.3rem;margin-top:.35rem}
+.badge{width:8px;height:8px;border-radius:50%;display:inline-block}
+.badge.star{background:#ffd60a}
+.badge.gadget{background:#30d158}
+.badge.hc{background:#bf5af2}
+
+/* Extra panel (battlelog / club) */
+.battle-item{padding:.55rem 0;border-bottom:1px solid var(--border);font-size:.82rem}
+.battle-item:last-child{border-bottom:none}
+.battle-mode{font-weight:700;text-transform:capitalize}
+.battle-result{font-size:.72rem;margin-top:.1rem}
+.battle-result.victory{color:#30d158}
+.battle-result.defeat{color:#ff3b30}
+.battle-result.draw{color:var(--muted)}
+.battle-date{font-size:.68rem;color:var(--muted);margin-top:.1rem}
+
+.club-name{font-size:1rem;font-weight:700;margin-bottom:.3rem}
+.club-desc{font-size:.8rem;color:var(--muted);margin-bottom:.6rem}
+.club-member{display:flex;justify-content:space-between;font-size:.78rem;padding:.3rem 0;border-bottom:1px solid var(--border)}
+.club-member:last-child{border-bottom:none}
+.member-role{font-size:.68rem;color:var(--muted)}
+
+.empty{color:var(--muted);font-size:.82rem;font-style:italic}
+.error-msg{color:#ff6b6b;font-size:.82rem}
+.proxy-note{font-size:.72rem;color:var(--muted);margin-top:1rem;line-height:1.5;padding:.6rem .8rem;background:var(--surface2);border-radius:6px;border-left:2px solid var(--border)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <a href="../index.html" class="back">← ChudLand</a>
+</div>
+
+<div class="title-area">
+  <h1>Brawl Stars Stats</h1>
+  <p class="sub">Enter a player tag to look up stats</p>
+</div>
+
+<div class="search-card">
+  <div class="search-row">
+    <input class="tag-input" id="tagInput" type="text" placeholder="Player tag  e.g. 8V8V88V8P" autocomplete="off" spellcheck="false"/>
+    <button class="load-btn" id="loadBtn">Load</button>
+    <span class="status" id="status"></span>
+  </div>
+  <div class="opts">
+    <label class="opt-label"><input type="checkbox" id="optProfile" checked> Profile</label>
+    <label class="opt-label"><input type="checkbox" id="optBrawlers" checked> Brawlers</label>
+    <label class="opt-label"><input type="checkbox" id="optBattle"> Battle Log</label>
+    <label class="opt-label"><input type="checkbox" id="optClub"> Club</label>
+  </div>
+</div>
+
+<div class="main-grid">
+  <!-- Left: profile + brawlers -->
+  <div style="display:flex;flex-direction:column;gap:1rem">
+    <div class="panel" id="profilePanel">
+      <div class="panel-title">Profile</div>
+      <div class="empty" id="profileContent">Enter a player tag above and click Load.</div>
+    </div>
+    <div class="panel" id="brawlersPanel">
+      <div class="panel-title">Brawlers</div>
+      <div class="empty" id="brawlersContent">No brawlers loaded.</div>
+    </div>
+  </div>
+
+  <!-- Right: extra (battle log / club) -->
+  <div>
+    <div class="panel">
+      <div class="panel-title" id="extraTitle">Extra</div>
+      <div class="empty" id="extraContent">Select Battle Log or Club above.</div>
+    </div>
+    <div class="proxy-note">
+      Powered by Google Cloud Run.<br>
+      See <code>brawl-server/</code> for the proxy server.<br>
+      Whitelist your Cloud NAT static IP in the Brawl Stars developer portal.
+    </div>
+  </div>
+</div>
+
+<script>
+// Cloud Run proxy — replace with your deployed Cloud Run URL
+const API_BASE = 'https://brawl-api-REPLACE_ME.run.app';
+
+const tagInput   = document.getElementById('tagInput');
+const loadBtn    = document.getElementById('loadBtn');
+const statusEl   = document.getElementById('status');
+const profileContent  = document.getElementById('profileContent');
+const brawlersContent = document.getElementById('brawlersContent');
+const extraContent    = document.getElementById('extraContent');
+const extraTitle      = document.getElementById('extraTitle');
+
+function setStatus(s) { statusEl.textContent = s; }
+
+async function fetchJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    const txt = await res.text().catch(() => res.statusText);
+    throw new Error(`${res.status}: ${txt}`);
+  }
+  return res.json();
+}
+
+function renderProfile(d) {
+  if (!d) { profileContent.innerHTML = '<span class="error-msg">No data.</span>'; return; }
+  profileContent.innerHTML = `
+    <div class="profile-header">
+      <div>
+        <div class="profile-name">${d.name || '—'}</div>
+        <div class="profile-tag">${d.tag || ''}</div>
+      </div>
+      <div>
+        <div class="trophy-big">${(d.trophies||0).toLocaleString()} 🏆</div>
+        <div class="trophy-sub">Best: ${(d.highestTrophies||0).toLocaleString()}</div>
+      </div>
+    </div>
+    <div class="profile-rows">
+      <div class="profile-row"><span class="lbl">3v3 Wins</span><span class="val">${d['3vs3Victories']?.toLocaleString() ?? '—'}</span></div>
+      <div class="profile-row"><span class="lbl">Solo Wins</span><span class="val">${d.soloVictories?.toLocaleString() ?? '—'}</span></div>
+      <div class="profile-row"><span class="lbl">Duo Wins</span><span class="val">${d.duoVictories?.toLocaleString() ?? '—'}</span></div>
+      <div class="profile-row"><span class="lbl">Brawlers</span><span class="val">${d.brawlers?.length ?? '—'}</span></div>
+      <div class="profile-row"><span class="lbl">Club</span><span class="val">${d.club?.name || '—'}</span></div>
+      <div class="profile-row"><span class="lbl">Experience</span><span class="val">Lvl ${d.expLevel ?? '—'}</span></div>
+    </div>`;
+}
+
+function renderBrawlers(list) {
+  if (!list || !list.length) { brawlersContent.innerHTML = '<span class="empty">No brawlers.</span>'; return; }
+  const sorted = [...list].sort((a, b) => (b.trophies||0) - (a.trophies||0));
+  brawlersContent.innerHTML = `<div class="brawler-grid">${sorted.map(b => {
+    const hasStar = b.starPowers && b.starPowers.length;
+    const hasGad  = b.gadgets && b.gadgets.length;
+    const hasHC   = b.hypercharge && b.hypercharge.length;
+    return `<div class="brawler-card">
+      <div class="brawler-name">${b.name}</div>
+      <div class="brawler-meta">Pw ${b.power} · Rank ${b.rank} · ${b.trophies}🏆</div>
+      <div class="brawler-badges">
+        ${hasStar ? '<span class="badge star" title="Star Power"></span>' : ''}
+        ${hasGad  ? '<span class="badge gadget" title="Gadget"></span>' : ''}
+        ${hasHC   ? '<span class="badge hc" title="Hypercharge"></span>' : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderBattlelog(data) {
+  extraTitle.textContent = 'Battle Log';
+  const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
+  if (!items.length) { extraContent.innerHTML = '<span class="empty">No recent battles.</span>'; return; }
+  extraContent.innerHTML = items.slice(0, 10).map(b => {
+    const mode   = (b.event?.mode || b.battle?.type || 'unknown').replace(/([A-Z])/g, ' $1');
+    const map    = b.event?.map || '';
+    const result = b.battle?.result || '';
+    const date   = b.battleTime ? b.battleTime.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}).*/, '$2/$3/$1') : '';
+    const trophy = b.battle?.trophyChange;
+    const trophyStr = trophy != null ? (trophy >= 0 ? `+${trophy}` : `${trophy}`) + '🏆' : '';
+    const resultClass = result === 'victory' ? 'victory' : result === 'defeat' ? 'defeat' : 'draw';
+    return `<div class="battle-item">
+      <div class="battle-mode">${mode}${map ? ' — ' + map : ''}</div>
+      <div class="battle-result ${resultClass}">${result.toUpperCase()} ${trophyStr}</div>
+      <div class="battle-date">${date}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderClub(data) {
+  extraTitle.textContent = 'Club';
+  if (!data || !data.name) { extraContent.innerHTML = '<span class="empty">Not in a club.</span>'; return; }
+  const members = (data.members || []).slice(0, 15);
+  extraContent.innerHTML = `
+    <div class="club-name">${data.name}</div>
+    ${data.description ? `<div class="club-desc">${data.description}</div>` : ''}
+    <div class="profile-row" style="margin-bottom:.6rem"><span class="lbl">Trophies</span><span class="val">${(data.trophies||0).toLocaleString()} 🏆</span></div>
+    ${members.map(m => `<div class="club-member"><span>${m.name} <span class="member-role">${m.role}</span></span><span>${(m.trophies||0).toLocaleString()}🏆</span></div>`).join('')}
+    ${data.members?.length > 15 ? `<div style="font-size:.72rem;color:var(--muted);margin-top:.4rem">+${data.members.length - 15} more members</div>` : ''}`;
+}
+
+loadBtn.addEventListener('click', async () => {
+  const raw = tagInput.value.trim();
+  if (!raw) { setStatus('Enter a tag'); return; }
+  const tag = raw.startsWith('#') ? raw : '#' + raw;
+
+  setStatus('Loading…');
+  profileContent.innerHTML  = '<span class="empty">Loading…</span>';
+  brawlersContent.innerHTML = '<span class="empty">Loading…</span>';
+  extraContent.innerHTML    = '<span class="empty">Loading…</span>';
+
+  const wantProfile  = document.getElementById('optProfile').checked;
+  const wantBrawlers = document.getElementById('optBrawlers').checked;
+  const wantBattle   = document.getElementById('optBattle').checked;
+  const wantClub     = document.getElementById('optClub').checked;
+
+  try {
+    if (wantProfile || wantBrawlers || wantClub) {
+      const player = await fetchJson(`${API_BASE}/player/${encodeURIComponent(tag)}`);
+      if (wantProfile)  renderProfile(player);
+      else profileContent.innerHTML = '<span class="empty">Profile not requested.</span>';
+      if (wantBrawlers) renderBrawlers(player.brawlers || []);
+      else brawlersContent.innerHTML = '<span class="empty">Brawlers not requested.</span>';
+      if (wantClub)     renderClub(player.club ? await fetchJson(`${API_BASE}/club/${encodeURIComponent(player.club.tag)}`) : null);
+      else if (!wantBattle) extraContent.innerHTML = '<span class="empty">Select an option above.</span>';
+    }
+    if (wantBattle) {
+      const bl = await fetchJson(`${API_BASE}/battlelog/${encodeURIComponent(tag)}`);
+      renderBattlelog(bl);
+    }
+    setStatus('Loaded');
+  } catch (err) {
+    setStatus('Error');
+    const msg = `<span class="error-msg">${err.message || 'Request failed. Is the proxy server running?'}</span>`;
+    if (wantProfile)  profileContent.innerHTML  = msg;
+    if (wantBrawlers) brawlersContent.innerHTML = msg;
+    extraContent.innerHTML = msg;
+  }
+});
+
+tagInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Snake</title>
+<style>
+  :root{--bg:#0f0f0f;--surface:#1a1a1a;--border:#2e2e2e;--text:#f0f0f0;--muted:#666;--accent:#30d158}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  .topbar{width:100%;display:flex;align-items:center;padding:.8rem 1rem;border-bottom:1px solid var(--border);background:var(--surface);gap:1rem}
+  .back{color:var(--muted);text-decoration:none;font-size:.9rem}
+  .back:hover{color:var(--text)}
+  h1{font-size:1rem;font-weight:700;flex:1}
+  .scores{display:flex;gap:1.5rem;font-size:.85rem;color:var(--muted)}
+  .scores span{color:var(--text);font-weight:700}
+  canvas{border:2px solid var(--border);border-radius:8px;margin:1.5rem;background:#111;touch-action:none;max-width:calc(100vw - 3rem);max-height:calc(100vw - 3rem)}
+  .msg{text-align:center;margin-bottom:1rem}
+  .msg h2{font-size:1.4rem;margin-bottom:.4rem}
+  .msg p{color:var(--muted);font-size:.85rem;margin-bottom:1rem}
+  .btn{background:var(--accent);color:#000;border:none;border-radius:8px;padding:.6rem 1.5rem;font-size:.9rem;font-weight:700;cursor:pointer}
+  .btn:hover{filter:brightness(.9)}
+  .dpad{display:none;grid-template-columns:repeat(3,60px);grid-template-rows:repeat(2,60px);gap:4px;margin-bottom:1rem}
+  @media(max-width:520px){.dpad{display:grid}}
+  .dpad button{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:1.2rem;cursor:pointer}
+  .dpad button:active{background:var(--border)}
+  .dpad .up{grid-column:2}
+  .dpad .left{grid-column:1;grid-row:2}
+  .dpad .down{grid-column:2;grid-row:2}
+  .dpad .right{grid-column:3;grid-row:2}
+  .speed-btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--muted);padding:.35rem .8rem;font-size:.78rem;cursor:pointer;transition:all .15s}
+  .speed-btn:hover{border-color:var(--accent);color:var(--text)}
+  .speed-btn.active{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+  .multiplier{font-size:.72rem;color:var(--accent);font-weight:700}
+  .lb-wrap{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
+  .lb-wrap.open{opacity:1;pointer-events:all}
+  .lb-modal{background:#111;border:1px solid #2e2e2e;border-radius:8px;padding:1.5rem;width:90%;max-width:440px;max-height:80vh;overflow-y:auto;position:relative}
+  .lb-modal h2{font-size:1.05rem;font-weight:700;margin-bottom:1rem}
+  .lb-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:#666;font-size:1.1rem;cursor:pointer}
+  .lb-entry{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid #1e1e1e;font-size:.82rem}
+  .lb-rank{width:22px;color:#555;font-weight:700;font-family:monospace}
+  .lb-name{flex:1;color:#d0d0d0}
+  .lb-score{color:var(--accent);font-weight:700;font-family:monospace}
+  .lb-date{color:#444;font-size:.72rem;margin-left:.3rem}
+  .lb-empty{color:#555;text-align:center;padding:1.5rem;font-size:.85rem}
+  .lb-self{background:rgba(48,209,88,.08);border-radius:4px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back" href="../index.html">← Back</a>
+  <h1>🐍 Snake</h1>
+  <div class="scores">Score: <span id="score">0</span> &nbsp; Best: <span id="best">0</span></div>
+  <button id="muteBtn" style="background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:.3rem .6rem;cursor:pointer;font-size:.9rem;line-height:1">🔊</button>
+  <button class="btn" id="lbBtn" style="font-size:.78rem;padding:.3rem .8rem">🏆 LB</button>
+</div>
+<canvas id="c" width="400" height="400"></canvas>
+<div class="msg" id="msg">
+  <h2>🐍 Snake</h2>
+  <p>Arrow keys or WASD to move · swipe on mobile</p>
+  <div style="display:flex;gap:.5rem;margin-bottom:.75rem;justify-content:center">
+    <button class="speed-btn active" data-speed="normal">Normal</button>
+    <button class="speed-btn" data-speed="fast">Fast</button>
+    <button class="speed-btn" data-speed="ludicrous">⚡ Ludicrous</button>
+  </div>
+  <label style="display:flex;align-items:center;gap:.5rem;justify-content:center;font-size:.82rem;color:var(--muted);margin-bottom:.75rem;cursor:pointer">
+    <input type="checkbox" id="wallWrap" style="accent-color:var(--accent)"> Wall wrap
+  </label>
+  <button class="btn" id="startBtn">▶ Start</button>
+</div>
+<div class="dpad">
+  <button class="up" data-dir="up">▲</button>
+  <button class="left" data-dir="left">◀</button>
+  <button class="down" data-dir="down">▼</button>
+  <button class="right" data-dir="right">▶</button>
+</div>
+<div class="lb-wrap" id="lbWrap">
+  <div class="lb-modal">
+    <button class="lb-close" id="lbClose">✕</button>
+    <h2>🏆 Snake — Leaderboard</h2>
+    <div id="lbList"><div class="lb-empty">Loading…</div></div>
+  </div>
+</div>
+<script type="module">
+import GS from '../firebase-scores.js';
+const c=document.getElementById('c'), ctx=c.getContext('2d');
+const SIZE=20, COLS=20, ROWS=20;
+let snake,dir,nextDir,food,score,best=parseInt(localStorage.getItem('hs_snake')||0),running=false,loop;
+let selectedSpeed='normal', wallWrap=false;
+
+// ── SOUND ──
+let audioCtx=null, muted=localStorage.getItem('chudland_muted')==='1';
+const muteBtn=document.getElementById('muteBtn');
+muteBtn.textContent=muted?'🔇':'🔊';
+muteBtn.addEventListener('click',()=>{
+  muted=!muted;
+  localStorage.setItem('chudland_muted',muted?'1':'0');
+  muteBtn.textContent=muted?'🔇':'🔊';
+});
+function getACtx(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function playSound(freq,dur,type='square',vol=0.06){
+  if(muted)return;
+  try{
+    const a=getACtx();if(a.state==='suspended')a.resume();
+    const o=a.createOscillator(),g=a.createGain();
+    o.connect(g);g.connect(a.destination);
+    o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+dur);
+    o.start();o.stop(a.currentTime+dur);
+  }catch(e){}
+}
+
+const SPEEDS={normal:{base:120,step:4,label:'1×'},fast:{base:75,step:3,label:'1.5×'},ludicrous:{base:45,step:2,label:'2×'}};
+
+document.getElementById('best').textContent=best;
+GS.onAuth(async u=>{if(u){const s=await GS.getScore('snake');if(s&&s.bestScore>best){best=s.bestScore;document.getElementById('best').textContent=best;}}});
+
+// Speed buttons
+document.querySelectorAll('.speed-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.speed-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedSpeed=btn.dataset.speed;
+  });
+});
+document.getElementById('wallWrap').addEventListener('change',e=>wallWrap=e.target.checked);
+
+function rand(n){return Math.floor(Math.random()*n)}
+function placeFood(){
+  let pos;
+  do{pos={x:rand(COLS),y:rand(ROWS)}}
+  while(snake.some(s=>s.x===pos.x&&s.y===pos.y));
+  food=pos;
+}
+function start(){
+  snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+  dir={x:1,y:0};nextDir={x:1,y:0};score=0;
+  placeFood();running=true;
+  document.getElementById('msg').style.display='none';
+  clearInterval(loop);
+  const sp=SPEEDS[selectedSpeed];
+  loop=setInterval(tick,sp.base);
+}
+function setDir(x,y){
+  if(x===0&&dir.x===0)return;
+  if(y===0&&dir.y===0)return;
+  nextDir={x,y};
+}
+function tick(){
+  dir=nextDir;
+  let head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(wallWrap){
+    head.x=(head.x+COLS)%COLS;
+    head.y=(head.y+ROWS)%ROWS;
+  }
+  if(!wallWrap&&(head.x<0||head.x>=COLS||head.y<0||head.y>=ROWS)){gameOver();return;}
+  if(snake.some(s=>s.x===head.x&&s.y===head.y)){gameOver();return;}
+  snake.unshift(head);
+  if(head.x===food.x&&head.y===food.y){
+    score++;
+    document.getElementById('score').textContent=score;
+    if(score>best){best=score;localStorage.setItem('hs_snake',best);document.getElementById('best').textContent=best;}
+    playSound(880,0.08,'square',0.06);
+    placeFood();
+    if(score%5===0){const sp=SPEEDS[selectedSpeed];clearInterval(loop);loop=setInterval(tick,Math.max(30,sp.base-score*sp.step));}
+  } else snake.pop();
+  draw();
+}
+function draw(){
+  ctx.fillStyle='#111';ctx.fillRect(0,0,c.width,c.height);
+  // food
+  ctx.fillStyle='#ff3b30';
+  ctx.beginPath();ctx.arc(food.x*SIZE+SIZE/2,food.y*SIZE+SIZE/2,SIZE/2-2,0,Math.PI*2);ctx.fill();
+  // snake
+  snake.forEach((s,i)=>{
+    ctx.fillStyle=i===0?'#30d158':'#1a8c3a';
+    ctx.beginPath();ctx.roundRect(s.x*SIZE+1,s.y*SIZE+1,SIZE-2,SIZE-2,4);ctx.fill();
+  });
+}
+function gameOver(){
+  clearInterval(loop);running=false;
+  if(score>best){best=score;localStorage.setItem('hs_snake',best);document.getElementById('best').textContent=best;}
+  playSound(180,0.45,'sawtooth',0.07);
+  GS.saveScore('snake',score);
+  if(GS.user)GS.upsertLeaderboard('snake',score);
+  const msg=document.getElementById('msg');
+  msg.innerHTML=`<h2>Game Over!</h2><p>Score: ${score} · Best: ${best}</p><div style="display:flex;gap:.5rem;justify-content:center"><button class="btn" id="startBtn">▶ Play Again</button><button class="btn" id="goLbBtn" style="background:var(--surface);color:var(--text);border:1px solid var(--border)">🏆 LB</button></div>`;
+  msg.style.display='';
+  document.getElementById('startBtn').addEventListener('click',start);
+  document.getElementById('goLbBtn').addEventListener('click',openLb);
+}
+document.getElementById('startBtn').addEventListener('click',start);
+document.addEventListener('keydown',e=>{
+  const map={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+  const v=map[e.key];if(v&&running){e.preventDefault();setDir(v[0],v[1]);}
+});
+// D-pad touch handlers
+const dirMap={up:[0,-1],left:[-1,0],down:[0,1],right:[1,0]};
+document.querySelectorAll('.dpad button').forEach(btn=>{
+  const [x,y]=dirMap[btn.dataset.dir];
+  btn.addEventListener('touchstart',e=>{e.preventDefault();if(running)setDir(x,y);},{passive:false});
+  btn.addEventListener('click',()=>{if(running)setDir(x,y);});
+});
+// canvas swipe
+let tx,ty;
+c.addEventListener('touchstart',e=>{e.preventDefault();tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:false});
+c.addEventListener('touchend',e=>{
+  if(!running)return;
+  e.preventDefault();
+  const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)<20&&Math.abs(dy)<20)return;
+  if(Math.abs(dx)>Math.abs(dy))setDir(dx>0?1:-1,0);
+  else setDir(0,dy>0?1:-1);
+});
+draw();
+
+async function openLb(){
+  document.getElementById('lbWrap').classList.add('open');
+  const list=document.getElementById('lbList');
+  list.innerHTML='<div class="lb-empty">Loading…</div>';
+  try{
+    const[entries,myEntry]=await Promise.all([GS.getLeaderboard('snake',10),GS.getUserLeaderboardEntry('snake')]);
+    if(!entries.length){list.innerHTML='<div class="lb-empty">No entries yet — be the first!</div>';return;}
+    const medals=['🥇','🥈','🥉'];
+    const isInTop=myEntry&&entries.some(e=>e.id===myEntry.id);
+    let html=entries.map((e,i)=>{
+      const isSelf=myEntry&&e.id===myEntry.id;
+      return`<div class="lb-entry${isSelf?' lb-self':''}"><span class="lb-rank">${medals[i]||'#'+(i+1)}</span><span class="lb-name">${e.displayName||'Anonymous'}</span><span class="lb-score">${e.score}</span><span class="lb-date">${e.date||''}</span></div>`;
+    }).join('');
+    if(myEntry&&!isInTop)html+=`<div class="lb-entry lb-self"><span class="lb-rank">—</span><span class="lb-name">${myEntry.displayName||'Anonymous'} (you)</span><span class="lb-score">${myEntry.score}</span><span class="lb-date">${myEntry.date||''}</span></div>`;
+    list.innerHTML=html;
+  }catch{list.innerHTML='<div class="lb-empty">Couldn\'t load leaderboard</div>';}
+}
+document.getElementById('lbBtn').addEventListener('click',openLb);
+document.getElementById('lbClose').addEventListener('click',()=>document.getElementById('lbWrap').classList.remove('open'));
+document.getElementById('lbWrap').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('open');});
+</script>
+</body>
+</html>
